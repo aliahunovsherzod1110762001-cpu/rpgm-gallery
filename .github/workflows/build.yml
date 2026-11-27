@@ -45,6 +45,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq meson ninja-build autoconf automake autopoint gettext libtool pkg-config cmake gperf bison ruby xxd wget nasm
           echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          # The engine's dependencies need CMake 3.x (the runner ships CMake 4).
+          python3 -m venv /opt/cmake3
+          /opt/cmake3/bin/pip install -q "cmake==3.31.6"
+          echo "/opt/cmake3/bin" >> "$GITHUB_PATH"
 
       - name: Pre-fetch sources from mirrors
         run: |
@@ -66,6 +70,7 @@ jobs:
         timeout-minutes: 180
         run: |
           set -o pipefail
+          cmake --version | head -1
           cd rgss-src/android
           ABIS=arm64-v8a ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash -x build.sh 2>&1 | tee "$GITHUB_WORKSPACE/rgss-build.log"
 
