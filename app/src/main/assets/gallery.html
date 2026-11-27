@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RPGM Галерея</title>
+<style>
+/* VOICE: friendly retro game menu, practical tool
+   IDEA: the RPG Maker message window — navy gradient box with a white rounded frame
+   PICTURE: the gallery grid itself, sprites on a checkerboard
+   COLOUR and TYPE: deep navy, window blue, gold cursor accent; Pixelify Sans titles + system body
+   LAYOUT: one column: title, pick-buttons window, tabs + folders, grid; fullscreen viewer */
+:root{color-scheme:dark;--bg:#0b1030;--win1:#1e3a8a;--win2:#0f1d4f;--line:#e8ecff;--ink:#f2f4ff;--dim:#a9b4e6;--gold:#ffd25a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#1b2a6b,var(--bg));background-attachment:fixed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;min-height:100vh}
+h1,.px{font-family:"Pixelify Sans",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 120px}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:8px 0 4px;letter-spacing:.5px}
+h1 b{color:var(--gold)}
+.sub{color:var(--dim);margin:0 0 16px;max-width:62ch}
+.win{background:linear-gradient(180deg,var(--win1),var(--win2));border:3px solid var(--line);border-radius:10px;box-shadow:0 0 0 2px #050a24,0 10px 30px #0008;padding:14px}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.btn{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 14px;border-radius:8px;border:2px solid #ffffff40;background:#ffffff12;color:var(--ink);font:600 16px/1.2 system-ui,sans-serif;cursor:pointer;text-align:left}
+.btn:hover,.btn:focus-visible{border-color:var(--gold);outline:none;background:#ffffff1e}
+.btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.btn small{display:block;font-weight:400;color:var(--dim);font-size:13px;margin-top:2px}
+.ico{flex:none;width:26px;height:26px}
+.cur{color:var(--gold);font-family:"Pixelify Sans",sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.key{flex:1 1 260px;display:flex;gap:8px;align-items:center}
+.key input{flex:1;min-height:44px;font:15px ui-monospace,monospace;background:#050a24;color:var(--ink);border:2px solid #ffffff40;border-radius:8px;padding:8px 10px}
+.key input:focus{outline:none;border-color:var(--gold)}
+#status{color:var(--dim);font-size:14px;margin-top:10px;min-height:1.5em}
+#status.err{color:#ff9a9a}
+.bar{position:sticky;top:0;z-index:5;background:#0b1030ee;backdrop-filter:blur(6px);margin:16px -12px 0;padding:10px 12px;border-bottom:1px solid #ffffff22}
+.tabs,.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chips{margin-top:8px}
+.tab,.chip{flex:none;min-height:40px;padding:8px 14px;border-radius:999px;border:2px solid #ffffff30;background:transparent;color:var(--ink);font:600 15px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.chip{min-height:34px;padding:5px 12px;font-size:14px;font-weight:500}
+.tab[aria-pressed=true],.chip[aria-pressed=true]{background:var(--gold);color:#1a1300;border-color:var(--gold)}
+.tools{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.tools input{flex:1 1 160px;min-height:40px;font-size:16px;background:#050a24;color:var(--ink);border:2px solid #ffffff30;border-radius:8px;padding:6px 10px}
+.small{min-height:40px;padding:6px 12px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+@media(max-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.card .nm{font-size:11px}}
+.card{background:#050a24;border:2px solid #ffffff22;border-radius:8px;overflow:hidden;cursor:pointer;content-visibility:auto;contain-intrinsic-size:150px 180px;padding:0;color:inherit;text-align:left}
+.card:focus-visible{outline:3px solid var(--gold)}
+.th{aspect-ratio:1;display:grid;place-items:center;background:conic-gradient(#2a2f4a 25%,#1f2440 0 50%,#2a2f4a 0 75%,#1f2440 0) 0 0/16px 16px}
+.th img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.th .ld{color:var(--dim);font-size:12px}
+.nm{display:block;font-size:12px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.list{margin-top:14px;display:grid;gap:6px}
+.trk{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:52px;border-radius:8px;background:#ffffff0c;border:2px solid transparent;cursor:pointer;color:inherit;font:inherit;text-align:left;width:100%}
+.trk.on{border-color:var(--gold);background:#ffd25a18}
+.trk .t{flex:1;overflow:hidden}
+.trk .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .t span{font-size:13px;color:var(--dim)}
+.empty{text-align:center;color:var(--dim);padding:40px 10px}
+.player{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:10px max(3vw,12px) calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,var(--win1),var(--win2));border-top:3px solid var(--line);display:none}
+.player.show{display:block}
+.player .nm{padding:0 0 6px;font-size:14px;color:var(--ink)}
+.player audio,.player video{width:100%;display:block;max-height:40vh}
+#lb{position:fixed;inset:0;z-index:20;background:#03061acc;display:none;flex-direction:column}
+#lb.show{display:flex}
+.lbtop{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#03061a}
+.lbtop .nm{flex:1;font-size:14px;color:var(--ink);padding:0}
+.ib{flex:none;width:44px;height:44px;border-radius:8px;border:2px solid #ffffff40;background:#ffffff12;color:var(--ink);font-size:20px;cursor:pointer;display:grid;place-items:center}
+.stage{flex:1;overflow:hidden;display:grid;place-items:center;touch-action:pan-y pinch-zoom;background:conic-gradient(#2a2f4a 25%,#1f2440 0 50%,#2a2f4a 0 75%,#1f2440 0) 0 0/24px 24px}
+.stage img{max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}
+.stage.real{overflow:auto;place-items:start;touch-action:auto}
+.stage.real img{max-width:none;max-height:none}
+.lbbot{display:flex;justify-content:center;gap:12px;padding:10px;background:#03061a;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.lbbot .ib{width:auto;padding:0 16px;font-size:15px;font-weight:600}
+details{margin-top:12px;color:var(--dim);font-size:14px}
+details summary{cursor:pointer;color:var(--ink);min-height:32px}
+details li{margin:4px 0}
+code{background:#050a24;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.cur{animation:b 1s steps(2) infinite}@keyframes b{50%{opacity:.2}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="px"><span class="cur">▶</span> RPGM <b>Галерея</b></h1>
+  <p class="sub">Расшифровывает картинки и музыку RPG Maker (MV, MZ, XP, VX, VX Ace) прямо на телефоне. Файлы никуда не загружаются.</p>
+
+  <div class="win">
+    <div class="btns">
+      <label class="btn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h7l2 2h9v11H3z"/></svg>
+        <span>Папка игры<small>вся папка с игрой (www или корень)</small></span>
+        <input type="file" id="inDir" webkitdirectory directory multiple></label>
+      <label class="btn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>
+        <span>Файлы или архив<small>.rpgmvp, .png_, .rgss3a, .zip, .apk</small></span>
+        <input type="file" id="inFiles" multiple></label>
+    </div>
+    <div class="row">
+      <div class="key"><span style="font-size:14px;color:var(--dim)">Ключ</span>
+        <input id="key" placeholder="найдётся автоматически" autocomplete="off" spellcheck="false"></div>
+      <button class="btn small" id="clear" type="button">Очистить</button>
+    </div>
+    <div id="status">Выберите папку игры или файлы.</div>
+    <details>
+      <summary>Как пользоваться на Android</summary>
+      <ul>
+        <li><b>Папка игры</b> — выберите папку, где лежат <code>www</code>, <code>img</code> или <code>Game.rgss3a</code>. Если телефон не даёт выбрать папку, используйте второй способ.</li>
+        <li><b>Архив</b> — запакуйте папку игры в ZIP (например, в ZArchiver) или выберите сам <code>.apk</code> игры, затем нажмите «Файлы или архив».</li>
+        <li>Можно выбрать сразу много файлов <code>.rpgmvp</code> / <code>.png_</code> — картинкам ключ не нужен. Для музыки ключ берётся из <code>System.json</code> или вычисляется по любой картинке.</li>
+        <li>Нажмите на картинку — откроется просмотр. Листайте свайпом или стрелками, двойное касание — реальный размер.</li>
+        <li>«Скачать ZIP» сохраняет расшифрованные файлы текущей папки или всё сразу.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="bar" id="bar" hidden>
+    <div class="tabs" id="tabs"></div>
+    <div class="chips" id="chips"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Поиск по имени" autocomplete="off">
+      <button class="btn small" id="zip" type="button">Скачать ZIP</button>
+    </div>
+  </div>
+  <div id="view"></div>
+</div>
+
+<div class="player" id="player"><div class="nm" id="pname"></div><audio id="aud" controls></audio><video id="vid" controls playsinline hidden></video></div>
+
+<div id="lb" role="dialog" aria-modal="true" aria-label="Просмотр">
+  <div class="lbtop"><button class="ib" id="lbClose" type="button" aria-label="Закрыть">✕</button><div class="nm" id="lbName"></div></div>
+  <div class="stage" id="stage"><img id="lbImg" alt=""></div>
+  <div class="lbbot">
+    <button class="ib" id="lbPrev" type="button" aria-label="Назад">‹</button>
+    <button class="ib" id="lbReal" type="button">1:1</button>
+    <button class="ib" id="lbSave" type="button">Сохранить</button>
+    <button class="ib" id="lbNext" type="button" aria-label="Вперёд">›</button>
+  </div>
+</div>
+
+<script>
+/* ===== RPGM core: MV/MZ decrypt, ZIP/APK reader, RGSSAD v1/v3 reader, ZIP writer ===== */
+const PNG_HEAD = new Uint8Array([0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,0,0,0,0x0D,0x49,0x48,0x44,0x52]);
+const IMG_EXT = {png:'png',jpg:'jpg',jpeg:'jpg',webp:'webp',gif:'gif',bmp:'bmp',rpgmvp:'png',png_:'png'};
+const AUD_EXT = {ogg:'ogg',m4a:'m4a',mp3:'mp3',wav:'wav',mid:'mid',midi:'mid',rpgmvo:'ogg',ogg_:'ogg',rpgmvm:'m4a',m4a_:'m4a'};
+const VID_EXT = {webm:'webm',mp4:'mp4',ogv:'ogv'};
+const ENC_EXT = new Set(['rpgmvp','png_','rpgmvo','ogg_','rpgmvm','m4a_']);
+const RGSS_EXT = new Set(['rgssad','rgss2a','rgss3a']);
+const ZIP_EXT = new Set(['zip','apk','xapk']);
+const MIME = {png:'image/png',jpg:'image/jpeg',webp:'image/webp',gif:'image/gif',bmp:'image/bmp',ogg:'audio/ogg',m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',mid:'audio/midi',webm:'video/webm',mp4:'video/mp4',ogv:'video/ogg'};
+
+const extOf = p => { const n = p.split('/').pop(); const i = n.lastIndexOf('.'); return i < 0 ? '' : n.slice(i + 1).toLowerCase(); };
+const adv7 = k => (Math.imul(k, 7) + 3) >>> 0;
+async function readSlice(blob, a, b) { return new Uint8Array(await blob.slice(a, b).arrayBuffer()); }
+const u64 = (dv, o) => dv.getUint32(o, true) + dv.getUint32(o + 4, true) * 4294967296;
+
+function hexKey(h) {
+  h = String(h || '').replace(/[^0-9a-f]/gi, '');
+  if (h.length !== 32) return null;
+  const k = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) k[i] = parseInt(h.substr(i * 2, 2), 16);
+  return k;
+}
+const keyHex = k => Array.from(k, b => b.toString(16).padStart(2, '0')).join('');
+
+/* MV/MZ: 16-byte fake header, then first 16 bytes XOR key */
+function mvDecrypt(b, key, isPng) {
+  if (b.length < 32) return b.slice(16);
+  const out = b.slice(16);
+  if (isPng) { out.set(PNG_HEAD, 0); return out; }      // PNG header is known: key not needed
+  if (!key) throw new Error('Нет ключа шифрования');
+  for (let i = 0; i < 16; i++) out[i] ^= key[i];
+  return out;
+}
+function keyFromEncPng(b) {
+  const k = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) k[i] = b[16 + i] ^ PNG_HEAD[i];
+  return k;
+}
+
+/* ---- ZIP / APK reader (store + deflate, zip64) ---- */
+async function openZip(file, onEntry) {
+  const size = file.size, tl = Math.min(size, 65557 + 20);
+  const tail = await readSlice(file, size - tl, size), dv = new DataView(tail.buffer);
+  let p = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { p = i; break; }
+  if (p < 0) throw new Error('Это не ZIP/APK архив');
+  let count = dv.getUint16(p + 10, true), cdSize = dv.getUint32(p + 12, true), cdOff = dv.getUint32(p + 16, true);
+  if ((cdOff === 0xFFFFFFFF || count === 0xFFFF || cdSize === 0xFFFFFFFF) && p >= 20 && dv.getUint32(p - 20, true) === 0x07064b50) {
+    const zo = u64(dv, p - 12), z = await readSlice(file, zo, zo + 56), zv = new DataView(z.buffer);
+    cdSize = u64(zv, 40); cdOff = u64(zv, 48);
+  }
+  const cd = await readSlice(file, cdOff, cdOff + cdSize), v = new DataView(cd.buffer);
+  const td = new TextDecoder();
+  let q = 0;
+  while (q + 46 <= cd.length && v.getUint32(q, true) === 0x02014b50) {
+    const flags = v.getUint16(q + 8, true), method = v.getUint16(q + 10, true);
+    let comp = v.getUint32(q + 20, true), unc = v.getUint32(q + 24, true);
+    const nl = v.getUint16(q + 28, true), el = v.getUint16(q + 30, true), cl = v.getUint16(q + 32, true);
+    let off = v.getUint32(q + 42, true);
+    const name = decodeName(cd.subarray(q + 46, q + 46 + nl), td);
+    let e = q + 46 + nl; const ee = e + el;
+    while (e + 4 <= ee) {
+      const id = v.getUint16(e, true), sz = v.getUint16(e + 2, true);
+      if (id === 1) { let r = e + 4;
+        if (unc === 0xFFFFFFFF) { unc = u64(v, r); r += 8; }
+        if (comp === 0xFFFFFFFF) { comp = u64(v, r); r += 8; }
+        if (off === 0xFFFFFFFF) { off = u64(v, r); r += 8; } }
+      e += 4 + sz;
+    }
+    q = ee + cl;
+    if (name.endsWith('/') || (flags & 1)) continue;
+    const load = async () => {
+      const h = await readSlice(file, off, off + 30), hv = new DataView(h.buffer);
+      const st = off + 30 + hv.getUint16(26, true) + hv.getUint16(28, true);
+      const blob = file.slice(st, st + comp);
+      if (method === 0) return new Uint8Array(await blob.arrayBuffer());
+      if (method === 8) return new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      throw new Error('Неподдерживаемое сжатие (' + method + ')');
+    };
+    await onEntry(name, load, unc);
+  }
+}
+
+function decodeName(bytes, td) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\\/g, '/'); }
+  catch (e) { try { return new TextDecoder('shift_jis').decode(bytes).replace(/\\/g, '/'); } catch (e2) { return (td || new TextDecoder()).decode(bytes).replace(/\\/g, '/'); } }
+}
+
+/* ---- RGSSAD (XP/VX: v1) and RGSS3A (VX Ace: v3) ---- */
+class Reader {
+  constructor(b) { this.b = b; this.s = 0; this.d = new Uint8Array(0); }
+  async bytes(pos, n) {
+    if (pos < this.s || pos + n > this.s + this.d.length) {
+      this.d = await readSlice(this.b, pos, Math.min(this.b.size, pos + Math.max(n, 1 << 20))); this.s = pos;
+      if (this.d.length < n) throw new Error('Архив повреждён или обрезан');
+    }
+    return this.d.slice(pos - this.s, pos - this.s + n);
+  }
+  async u32(pos) { const x = await this.bytes(pos, 4); return (x[0] | x[1] << 8 | x[2] << 16 | x[3] << 24) >>> 0; }
+}
+async function rgssData(blob, off, size, fk) {
+  const d = await readSlice(blob, off, off + size);
+  for (let i = 0; i < d.length; i++) { if (i && (i & 3) === 0) fk = adv7(fk); d[i] ^= (fk >>> ((i & 3) * 8)) & 0xff; }
+  return d;
+}
+async function openRgss(blob, onEntry) {
+  const head = await readSlice(blob, 0, 8);
+  if (String.fromCharCode(...head.subarray(0, 6)) !== 'RGSSAD') throw new Error('Это не архив RGSS');
+  const ver = head[7], r = new Reader(blob);
+  if (ver === 1) {
+    let key = 0xDEADCAFE, pos = 8;
+    while (pos + 4 <= blob.size) {
+      const nl = (await r.u32(pos) ^ key) >>> 0; key = adv7(key); pos += 4;
+      if (nl > 4096) throw new Error('Неверная структура архива');
+      const nb = await r.bytes(pos, nl); pos += nl;
+      for (let i = 0; i < nl; i++) { nb[i] ^= key & 0xff; key = adv7(key); }
+      const size = (await r.u32(pos) ^ key) >>> 0; key = adv7(key); pos += 4;
+      const off = pos, fk = key; pos += size;
+      await onEntry(decodeName(nb), () => rgssData(blob, off, size, fk), size);
+    }
+  } else if (ver === 3) {
+    let key = (Math.imul(await r.u32(8), 9) + 3) >>> 0, pos = 12;
+    for (;;) {
+      const off = (await r.u32(pos) ^ key) >>> 0; if (off === 0) break;
+      const size = (await r.u32(pos + 4) ^ key) >>> 0, fk = (await r.u32(pos + 8) ^ key) >>> 0, nl = (await r.u32(pos + 12) ^ key) >>> 0;
+      if (nl > 4096) throw new Error('Неверная структура архива');
+      const nb = await r.bytes(pos + 16, nl);
+      for (let i = 0; i < nl; i++) nb[i] ^= (key >>> ((i & 3) * 8)) & 0xff;
+      pos += 16 + nl;
+      await onEntry(decodeName(nb), () => rgssData(blob, off, size, fk), size);
+    }
+  } else throw new Error('Неизвестная версия RGSS: ' + ver);
+}
+
+/* ---- ZIP writer (store) ---- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(d) { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = CRC_T[(c ^ d[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function buildZip(list, getData, progress) {
+  const parts = [], cds = [], te = new TextEncoder(); let off = 0, n = 0;
+  for (const it of list) {
+    let data; try { data = await getData(it); } catch (e) { continue; }
+    const name = te.encode(it.outPath), crc = crc32(data);
+    const lh = new Uint8Array(30 + name.length), v = new DataView(lh.buffer);
+    v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(12, 0x21, true);
+    v.setUint32(14, crc, true); v.setUint32(18, data.length, true); v.setUint32(22, data.length, true); v.setUint16(26, name.length, true); lh.set(name, 30);
+    const c = new Uint8Array(46 + name.length), cv = new DataView(c.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(14, 0x21, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true); cv.setUint32(42, off, true); c.set(name, 46);
+    parts.push(lh, new Blob([data])); cds.push(c); off += lh.length + data.length; n++;
+    if (progress) progress(n, list.length);
+  }
+  const cdSize = cds.reduce((a, c) => a + c.length, 0), e = new Uint8Array(22), ev = new DataView(e.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, Math.min(n, 65535), true); ev.setUint16(10, Math.min(n, 65535), true); ev.setUint32(12, cdSize, true); ev.setUint32(16, off, true);
+  return new Blob([...parts, ...cds, e], { type: 'application/zip' });
+}
+
+{
+const $ = s => document.querySelector(s);
+const st = { items: [], key: null, keySrc: '', tab: 'image', folder: '*', q: '' };
+const TABS = { image: 'Картинки', audio: 'Аудио', video: 'Видео' };
+const urls = new Map(); const visible = new Set(); let lbList = [], lbI = 0;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const status = (t, err) => { const s = $('#status'); s.textContent = t; s.className = err ? 'err' : ''; };
+const fmt = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ';
+
+function setKey(k, src) { if (!k || st.key) return; st.key = k; st.keySrc = src; $('#key').value = keyHex(k); }
+$('#key').addEventListener('change', e => { const k = hexKey(e.target.value); st.key = k; st.keySrc = 'вручную'; if (!k && e.target.value) status('Ключ должен быть из 32 шестнадцатеричных символов', true); });
+
+async function readSystemJson(bytes) {
+  try { const j = JSON.parse(new TextDecoder().decode(bytes).replace(/^﻿/, '')); const k = hexKey(j.encryptionKey); if (k) setKey(k, 'System.json'); } catch (e) {}
+}
+
+let pending = [];
+async function handle(path, load, size, blob) {
+  const ext = extOf(path), low = path.toLowerCase();
+  if (low.endsWith('system.json')) { pending.push(load().then(readSystemJson)); return; }
+  if (RGSS_EXT.has(ext)) { const b = blob || new Blob([await load()]); await openRgss(b, (n, l, s) => handle(path.replace(/[^/]*$/, '') + n, l, s)); return; }
+  if (ZIP_EXT.has(ext) && blob) { await openZip(blob, (n, l, s) => handle(path + '/' + n, l, s)); return; }
+  let kind, out;
+  if (IMG_EXT[ext]) { kind = 'image'; out = IMG_EXT[ext]; } else if (AUD_EXT[ext]) { kind = 'audio'; out = AUD_EXT[ext]; } else if (VID_EXT[ext]) { kind = 'video'; out = VID_EXT[ext]; } else return;
+  st.items.push({ path, kind, out, enc: ENC_EXT.has(ext), load, size: size || 0 });
+}
+
+async function addFiles(files) {
+  files = Array.from(files); if (!files.length) return;
+  status('Читаю файлы…');
+  let errs = 0;
+  for (const f of files) {
+    const p = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+    try { await handle(p, async () => new Uint8Array(await f.arrayBuffer()), f.size, f); }
+    catch (e) { errs++; status(f.name + ': ' + e.message, true); }
+  }
+  await Promise.all(pending); pending = [];
+  finish(errs);
+}
+
+async function ensureKey() {
+  if (st.key) return st.key;
+  const im = st.items.find(i => i.enc && i.kind === 'image');
+  if (!im) throw new Error('Нет ключа: добавьте System.json или любую картинку .rpgmvp/.png_');
+  const b = await im.load(); setKey(keyFromEncPng(b), 'по картинке'); return st.key;
+}
+async function getData(it) {
+  let b = await it.load();
+  if (it.enc) { if (it.out !== 'png') await ensureKey(); b = mvDecrypt(b, st.key, it.out === 'png'); }
+  return b;
+}
+
+let running = 0; const queue = [];
+function pump() { while (running < 4 && queue.length) { const [it, res, rej] = queue.shift(); running++; getData(it).then(res, rej).finally(() => { running--; pump(); }); } }
+const limited = it => new Promise((res, rej) => { queue.push([it, res, rej]); pump(); });
+async function urlFor(it) {
+  if (urls.has(it)) return urls.get(it);
+  const d = await limited(it); const u = URL.createObjectURL(new Blob([d], { type: MIME[it.out] || '' }));
+  urls.set(it, u);
+  if (urls.size > 300) for (const [k, v] of urls) { if (urls.size <= 250) break; if (!visible.has(k) && k !== lbList[lbI]) { URL.revokeObjectURL(v); urls.delete(k); if (k.img) { k.img.removeAttribute('src'); k.img.hidden = true; k.loaded = false; } } }
+  return u;
+}
+
+function finish(errs) {
+  const dirs = st.items.map(i => i.path.split('/').slice(0, -1));
+  let pre = dirs[0] || [];
+  for (const d of dirs) { let i = 0; while (i < pre.length && pre[i] === d[i]) i++; pre = pre.slice(0, i); }
+  for (const it of st.items) {
+    const parts = it.path.split('/'); it.name = parts.pop(); it.dir = parts.slice(pre.length).join('/') || '(корень)';
+    it.outPath = (it.dir === '(корень)' ? '' : it.dir + '/') + it.name.replace(/\.[^.]*$/, '') + '.' + it.out;
+  }
+  st.items.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+  const c = k => st.items.filter(i => i.kind === k).length;
+  if (!st.items.length) { status('Картинки и аудио не найдены. Проверьте, что выбрана папка игры.', true); render(); return; }
+  if (!c(st.tab)) st.tab = Object.keys(TABS).find(c) || 'image';
+  status(`Найдено: ${c('image')} картинок, ${c('audio')} аудио${c('video') ? ', ' + c('video') + ' видео' : ''}` + (st.key ? ` · ключ: ${st.keySrc}` : '') + (errs ? ` · ошибок: ${errs}` : ''));
+  st.folder = '*'; render();
+}
+
+function filtered() { const q = st.q.toLowerCase(); return st.items.filter(i => i.kind === st.tab && (st.folder === '*' || i.dir === st.folder) && (!q || i.name.toLowerCase().includes(q))); }
+
+function render() {
+  $('#bar').hidden = !st.items.length;
+  $('#tabs').innerHTML = Object.entries(TABS).map(([k, t]) => { const n = st.items.filter(i => i.kind === k).length; return n ? `<button class="tab" data-tab="${k}" aria-pressed="${st.tab === k}">${t} · ${n}</button>` : ''; }).join('');
+  const cnt = {}; for (const i of st.items) if (i.kind === st.tab) cnt[i.dir] = (cnt[i.dir] || 0) + 1;
+  const ds = Object.keys(cnt).sort();
+  $('#chips').innerHTML = ds.length > 1 ? `<button class="chip" data-f="*" aria-pressed="${st.folder === '*'}">Все</button>` + ds.map(d => `<button class="chip" data-f="${esc(d)}" aria-pressed="${st.folder === d}">${esc(d)} · ${cnt[d]}</button>`).join('') : '';
+  const list = filtered(); $('#zip').textContent = `Скачать ZIP (${list.length})`;
+  io.disconnect(); visible.clear();
+  const v = $('#view');
+  if (!st.items.length) { v.innerHTML = ''; return; }
+  if (!list.length) { v.innerHTML = '<div class="empty">Ничего не найдено</div>'; return; }
+  if (st.tab === 'image') {
+    v.innerHTML = '<div class="grid">' + list.map((it, i) => `<button class="card" type="button" data-i="${i}"><div class="th"><span class="ld">…</span><img alt="" hidden></div><span class="nm">${esc(it.name)}</span></button>`).join('') + '</div>';
+    v.querySelectorAll('.card').forEach((el, i) => { const it = list[i]; it.el = el; it.img = el.querySelector('img'); it.loaded = false; el.__it = it; io.observe(el); });
+  } else {
+    v.innerHTML = '<div class="list">' + list.map((it, i) => `<button class="trk" type="button" data-i="${i}"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span class="t"><b>${esc(it.name)}</b><span>${esc(it.dir)}${it.size ? ' · ' + fmt(it.size) : ''}${it.out === 'mid' ? ' · MIDI браузер не играет' : ''}</span></span></button>`).join('') + '</div>';
+  }
+  v.__list = list;
+}
+
+const io = new IntersectionObserver(es => { for (const e of es) { const it = e.target.__it; if (e.isIntersecting) { visible.add(it); if (!it.loaded) { it.loaded = true; urlFor(it).then(u => { it.img.src = u; it.img.hidden = false; const l = it.el.querySelector('.ld'); if (l) l.remove(); }).catch(er => { const l = it.el.querySelector('.ld'); if (l) l.textContent = '⚠ ошибка'; it.loaded = false; }); } } else visible.delete(it); } }, { rootMargin: '800px 0px' });
+
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { st.tab = b.dataset.tab; st.folder = '*'; render(); } });
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { st.folder = b.dataset.f; render(); } });
+$('#q').addEventListener('input', e => { st.q = e.target.value; clearTimeout(st.t); st.t = setTimeout(render, 200); });
+$('#view').addEventListener('click', async e => {
+  const list = $('#view').__list; const c = e.target.closest('[data-i]'); if (!c || !list) return;
+  const it = list[+c.dataset.i];
+  if (it.kind === 'image') { lbList = list; openLb(+c.dataset.i); return; }
+  document.querySelectorAll('.trk.on').forEach(x => x.classList.remove('on')); c.classList.add('on');
+  try {
+    const u = await urlFor(it); const isV = it.kind === 'video'; const a = $('#aud'), vd = $('#vid');
+    a.pause(); vd.pause(); a.hidden = isV; vd.hidden = !isV; const m = isV ? vd : a; m.src = u;
+    $('#pname').textContent = it.name; $('#player').classList.add('show'); m.play().catch(() => {});
+  } catch (er) { status(it.name + ': ' + er.message, true); }
+});
+
+let dl = null; try { if (window.claude && claude.use) claude.use('downloads').then(x => { dl = x; }).catch(() => {}); } catch (e) {}
+const NATIVE = !!(window.Android && Android.requestFiles);
+async function nativeSave(blob, name) {
+  if (!Android.saveStart(name, blob.type || '')) throw new Error('Не удалось создать файл');
+  const CH = 786432;
+  for (let p = 0; p < blob.size; p += CH) {
+    const b = new Uint8Array(await blob.slice(p, p + CH).arrayBuffer()); let s = '';
+    for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+    if (!Android.saveChunk(btoa(s))) throw new Error('Ошибка записи');
+  }
+  status('Сохранено: ' + Android.saveEnd());
+}
+async function save(blob, name) {
+  if (NATIVE) { try { await nativeSave(blob, name); } catch (e) { status(e.message, true); } return; }
+  if (dl) { try { await dl.save({ filename: name, data: blob }); status('Сохранено: ' + name); } catch (e) { if (e && e.code !== 'declined') status(e.code === 'host_unavailable' ? 'Это приложение не умеет сохранять файлы — откройте страницу в браузере или используйте офлайн-версию.' : 'Не удалось сохранить: ' + (e.message || e.code), true); } return; }
+  saveA(blob, name);
+}
+function saveA(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+
+async function openLb(i) {
+  lbI = (i + lbList.length) % lbList.length; const it = lbList[lbI];
+  $('#lb').classList.add('show'); $('#lbName').textContent = `${lbI + 1}/${lbList.length} · ${it.name}`;
+  const img = $('#lbImg'); img.removeAttribute('src');
+  try { img.src = await urlFor(it); img.onload = () => { $('#lbName').textContent = `${lbI + 1}/${lbList.length} · ${it.name} · ${img.naturalWidth}×${img.naturalHeight}`; }; }
+  catch (er) { $('#lbName').textContent = it.name + ' — ' + er.message; }
+}
+const closeLb = () => { $('#lb').classList.remove('show'); $('#stage').classList.remove('real'); };
+$('#lbClose').onclick = closeLb; $('#lbPrev').onclick = () => openLb(lbI - 1); $('#lbNext').onclick = () => openLb(lbI + 1);
+$('#lbReal').onclick = () => $('#stage').classList.toggle('real');
+$('#stage').addEventListener('dblclick', () => $('#stage').classList.toggle('real'));
+$('#lbSave').onclick = async () => { const it = lbList[lbI]; try { save(new Blob([await getData(it)], { type: MIME[it.out] }), it.outPath.split('/').pop()); } catch (er) { status(er.message, true); } };
+let tx = null, ty = 0;
+$('#stage').addEventListener('touchstart', e => { if (e.touches.length === 1 && !$('#stage').classList.contains('real')) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; } else tx = null; }, { passive: true });
+$('#stage').addEventListener('touchend', e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) openLb(lbI + (dx < 0 ? 1 : -1)); });
+document.addEventListener('keydown', e => { if (!$('#lb').classList.contains('show')) return; if (e.key === 'ArrowLeft') openLb(lbI - 1); else if (e.key === 'ArrowRight') openLb(lbI + 1); else if (e.key === 'Escape') closeLb(); });
+
+$('#zip').onclick = async () => {
+  const list = filtered(); if (!list.length) return; const b = $('#zip'); b.disabled = true;
+  try { const z = await buildZip(list, getData, (n, t) => { b.textContent = `Упаковка ${n}/${t}…`; }); save(z, 'rpgm_' + (st.folder === '*' ? st.tab : st.folder.replace(/\//g, '_')) + '.zip'); }
+  catch (er) { status('ZIP: ' + er.message, true); }
+  b.disabled = false; b.textContent = `Скачать ZIP (${list.length})`;
+};
+$('#clear').onclick = () => { for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); st.items = []; st.key = null; $('#key').value = ''; $('#player').classList.remove('show'); $('#aud').pause(); $('#vid').pause(); status('Выберите папку игры или файлы.'); render(); };
+if (NATIVE) {
+  $('#inDir').closest('label').remove();
+  const sub = document.querySelector('.sub'); sub.textContent = 'Картинки и музыка игры, уже расшифрованные. Можно добавить отдельные файлы или архив.';
+  function remoteFile(gid, f) {
+    const base = '/g/' + encodeURIComponent(gid) + '/' + f.n.split('/').map(encodeURIComponent).join('/');
+    const url = (a, b) => base + '?s=' + a + '&e=' + b;
+    const get = async (a, b) => { const r = await fetch(url(a, b)); if (!r.ok) throw new Error('Чтение файла: ' + r.status); return r; };
+    const mk = (a, b) => ({
+      size: b - a,
+      slice: (x = 0, y = b - a) => mk(Math.min(b, a + x), Math.min(b, a + Math.max(x, y))),
+      arrayBuffer: async () => (await get(a, b)).arrayBuffer(),
+      stream: () => new ReadableStream({ async start(c) { try { const rd = (await get(a, b)).body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; c.enqueue(value); } c.close(); } catch (e) { c.error(e); } } })
+    });
+    const o = mk(0, f.s); o.name = f.n.split('/').pop(); o.webkitRelativePath = f.n; return o;
+  }
+  window.onNativeFiles = () => { const d = JSON.parse(Android.takeFiles()); if (d.files) addFiles(d.files.map(f => remoteFile(d.id, f))).catch(er => status(er.message, true)); };
+  window.onNativeStatus = (t, err) => status(t, err);
+  window.onBack = () => { if ($('#lb').classList.contains('show')) { closeLb(); return true; } return false; };
+  const gid = decodeURIComponent(location.hash.slice(1));
+  if (gid) { status('Читаю файлы игры…'); Android.requestFiles(gid); }
+}
+for (const id of ['#inDir', '#inFiles']) if ($(id)) $(id).addEventListener('change', e => { addFiles(e.target.files).catch(er => status(er.message, true)); e.target.value = ''; });
+}
+</script>
+</body>
+</html>

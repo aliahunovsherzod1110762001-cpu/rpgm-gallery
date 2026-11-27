@@ -1,0 +1,280 @@
+package uz.rpgm.player;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    static final String HOST = "app.local";
+    static final int REQ_FILES = 1, REQ_TREE = 2;
+
+    WebView web;
+    ValueCallback<Uri[]> fileCb;
+    volatile String pending = "{}";
+    OutputStream saveOut;
+    String saveWhere;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        web.addJavascriptInterface(new Bridge(), "Android");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return serve(r.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(i, REQ_FILES);
+                } catch (Exception e) {
+                    fileCb = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+        web.loadUrl("https://" + HOST + "/home.html");
+    }
+
+    WebResourceResponse serve(Uri u) {
+        if (!HOST.equals(u.getHost())) return null;
+        try {
+            List<String> seg = u.getPathSegments();
+            if (seg.size() >= 3 && "g".equals(seg.get(0))) {
+                String id = seg.get(1);
+                StringBuilder p = new StringBuilder();
+                for (int i = 2; i < seg.size(); i++) {
+                    if (i > 2) p.append('/');
+                    p.append(seg.get(i));
+                }
+                String path = p.toString();
+                Uri f = Games.index(this, id).files.get(path.toLowerCase(Locale.ROOT));
+                if (f == null) return Games.notFound();
+                String qs = u.getQueryParameter("s"), qe = u.getQueryParameter("e");
+                long st = qs == null ? -1 : Long.parseLong(qs);
+                long en = qe == null ? -1 : Long.parseLong(qe);
+                return Games.serve(this, f, path, st, en);
+            }
+            String path = u.getPath();
+            if (path == null || path.equals("/")) path = "/home.html";
+            String name = path.substring(1);
+            String m = Games.mime(name);
+            return new WebResourceResponse(m, Games.isText(m) ? "utf-8" : null, 200, "OK", Games.headers(), getAssets().open(name));
+        } catch (Exception e) {
+            return Games.notFound();
+        }
+    }
+
+    void js(final String code) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { web.evaluateJavascript(code, null); }
+        });
+    }
+
+    void toast(final String t) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { Toast.makeText(MainActivity.this, t, Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_FILES) {
+            Uri[] r = null;
+            if (res == RESULT_OK && data != null) {
+                ClipData c = data.getClipData();
+                if (c != null) {
+                    r = new Uri[c.getItemCount()];
+                    for (int k = 0; k < r.length; k++) r[k] = c.getItemAt(k).getUri();
+                } else if (data.getData() != null) {
+                    r = new Uri[]{data.getData()};
+                }
+            }
+            if (fileCb != null) fileCb.onReceiveValue(r);
+            fileCb = null;
+            return;
+        }
+        if (req == REQ_TREE) {
+            if (res == RESULT_OK && data != null && data.getData() != null) {
+                final Uri tree = data.getData();
+                try {
+                    getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {}
+                js("window.onNativeStatus&&onNativeStatus('Сканирую папку…')");
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            JSONObject g = Games.add(MainActivity.this, tree);
+                            js("window.onGamesChanged&&onGamesChanged(" + JSONObject.quote(g.optString("id")) + ")");
+                        } catch (Exception e) {
+                            js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote("Ошибка: " + e.getMessage()) + ",true)");
+                        }
+                    }
+                }).start();
+            } else {
+                js("window.onNativeStatus&&onNativeStatus('')");
+            }
+            return;
+        }
+        super.onActivityResult(req, res, data);
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("(window.onBack&&onBack())?'1':'0'", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) {
+                if (v != null && v.contains("1")) return;
+                if (web.canGoBack()) web.goBack();
+                else finish();
+            }
+        });
+    }
+
+    void closeSave() {
+        try { if (saveOut != null) saveOut.close(); } catch (Exception ignored) {}
+        saveOut = null;
+    }
+
+    final class Bridge {
+        @JavascriptInterface
+        public void addGame() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    try {
+                        startActivityForResult(i, REQ_TREE);
+                    } catch (Exception e) {
+                        toast("Выбор папки не поддерживается");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String listGames() { return Games.list(MainActivity.this).toString(); }
+
+        @JavascriptInterface
+        public void removeGame(String id) { Games.remove(MainActivity.this, id); }
+
+        @JavascriptInterface
+        public void play(String id) {
+            Intent i = new Intent(MainActivity.this, GameActivity.class);
+            i.putExtra("id", id);
+            startActivity(i);
+        }
+
+        @JavascriptInterface
+        public void requestFiles(final String id) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        pending = Games.mediaJson(MainActivity.this, id);
+                        js("window.onNativeFiles&&onNativeFiles()");
+                    } catch (Exception e) {
+                        js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote("Ошибка: " + e.getMessage()) + ",true)");
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String takeFiles() {
+            String s = pending;
+            pending = "{}";
+            return s;
+        }
+
+        @JavascriptInterface
+        public boolean saveStart(String name, String mime) {
+            closeSave();
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    if (mime != null && mime.length() > 0) cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/RPGM");
+                    Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (u == null) return false;
+                    saveOut = getContentResolver().openOutputStream(u);
+                    saveWhere = "Загрузки/RPGM/" + name;
+                } else {
+                    File d = new File(getExternalFilesDir(null), "RPGM");
+                    d.mkdirs();
+                    File f = new File(d, name);
+                    saveOut = new FileOutputStream(f);
+                    saveWhere = f.getAbsolutePath();
+                }
+                return saveOut != null;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveChunk(String b64) {
+            try {
+                saveOut.write(Base64.decode(b64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String saveEnd() {
+            closeSave();
+            toast("Сохранено: " + saveWhere);
+            return saveWhere;
+        }
+    }
+}
