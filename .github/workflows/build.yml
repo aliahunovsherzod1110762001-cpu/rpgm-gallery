@@ -93,6 +93,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          # Engine dependency sources (SDL2 etc.) contain their own wrapper jars; we never run them.
+          validate-wrappers: false
 
       - name: Build
         run: gradle assembleRelease --no-daemon --stacktrace
