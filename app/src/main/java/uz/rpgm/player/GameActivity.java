@@ -8,12 +8,15 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -23,6 +26,7 @@ import java.util.Locale;
 public class GameActivity extends Activity {
     WebView web;
     String id, host, padJs = "";
+    static final String INJECT = "<script src=\"/__rpgm/pad.js\"></script>";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -44,6 +48,7 @@ public class GameActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new PadStore(), "PadStore");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -53,11 +58,23 @@ public class GameActivity extends Activity {
                     Games.Index ix = Games.index(GameActivity.this, id);
                     String p = u.getPath();
                     if (p == null || p.equals("/")) p = "/index.html";
+                    if (p.equals("/__rpgm/pad.js")) return Games.bytes("application/javascript", padJs.getBytes("UTF-8"));
                     String rel = ix.webRoot + p.substring(1);
-                    Uri f = ix.files.get(rel.toLowerCase(Locale.ROOT));
-                    if (f == null) return Games.notFound();
+                    Object f = ix.files.get(rel.toLowerCase(Locale.ROOT));
+                    if (f == null) {
+                        if (!p.startsWith("/icon/")) report("Нет файла: " + p.substring(1));
+                        return Games.notFound();
+                    }
+                    if (r.isForMainFrame() || p.equalsIgnoreCase("/index.html")) {
+                        String html = Games.readText(GameActivity.this, f);
+                        int h = html.toLowerCase(Locale.ROOT).indexOf("<head");
+                        int at = h < 0 ? 0 : html.indexOf('>', h) + 1;
+                        html = html.substring(0, at) + INJECT + html.substring(at);
+                        return Games.bytes("text/html", html.getBytes("UTF-8"));
+                    }
                     return Games.serve(GameActivity.this, f, rel, -1, -1);
                 } catch (Exception e) {
+                    report("Ошибка чтения: " + e.getMessage());
                     return Games.notFound();
                 }
             }
@@ -67,12 +84,24 @@ public class GameActivity extends Activity {
                 return !host.equals(r.getUrl().getHost());
             }
 
-            @Override
-            public void onPageFinished(WebView v, String url) {
-                if (padJs.length() > 0) v.evaluateJavascript(padJs, null);
-            }
         });
         web.loadUrl("https://" + host + "/index.html");
+    }
+
+    void report(final String msg) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (web != null) web.evaluateJavascript("window.__rpgmLog&&__rpgmLog(" + JSONObject.quote(msg) + ")", null);
+            }
+        });
+    }
+
+    final class PadStore {
+        @JavascriptInterface
+        public String load() { return getSharedPreferences("pad", MODE_PRIVATE).getString("layout", ""); }
+
+        @JavascriptInterface
+        public void save(String s) { getSharedPreferences("pad", MODE_PRIVATE).edit().putString("layout", s).apply(); }
     }
 
     String readAsset(String name) throws Exception {

@@ -31,10 +31,15 @@ main{padding:8px 12px 40px;display:grid;gap:10px}
 .empty{text-align:center;color:var(--dim);padding:80px 24px}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 .note{font-size:12px;color:var(--dim);grid-column:1/-1;margin-top:-4px}
-#sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;z-index:9}
-#sheet.show{display:flex}
-#sheet .in{width:100%;background:var(--card);border-radius:18px 18px 0 0;padding:20px;display:grid;gap:12px}
-#sheet p{margin:0}
+
+.sh{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;z-index:9}
+.sh.show{display:flex}
+.opt{display:flex;gap:14px;align-items:center;text-align:left;width:100%;min-height:64px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#ffffff0a;color:var(--ink);font:15px system-ui,sans-serif;cursor:pointer}
+.opt svg{flex:none;width:28px;height:28px;color:var(--gold)}
+.opt span{color:var(--dim);font-size:13px}
+.opt b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+.sh .in{width:100%;background:var(--card);border-radius:18px 18px 0 0;padding:20px;display:grid;gap:12px}
+.sh p{margin:0}
 .row{display:flex;gap:10px}
 .btn.del{background:#c0392b;border-color:#c0392b}
 </style>
@@ -46,14 +51,18 @@ main{padding:8px 12px 40px;display:grid;gap:10px}
 </header>
 <div id="status"></div>
 <main id="list"></main>
-<div id="sheet"><div class="in"><p id="sheetText"></p><div class="row"><button class="btn" id="no">Отмена</button><button class="btn del" id="yes">Убрать</button></div></div></div>
+<div id="addSheet" class="sh"><div class="in">
+  <button class="opt" id="optDir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h7l2 2h9v11H3z"/></svg><span><b>Папка с игрой</b>Игра остаётся на месте, приложение читает её оттуда</span></button>
+  <button class="opt" id="optZip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18H6z"/><path d="M11 5h2M11 8h2M11 11h2M10 14h4v3h-4z"/></svg><span><b>Импорт из архива</b>ZIP, 7z или RAR: игра распакуется внутрь приложения</span></button>
+  <button class="btn" id="addNo">Отмена</button></div></div>
+<div id="sheet" class="sh"><div class="in"><p id="sheetText"></p><div class="row"><button class="btn" id="no">Отмена</button><button class="btn del" id="yes">Убрать</button></div></div></div>
 <script>
 {
 const $ = s => document.querySelector(s);
 const A = window.Android;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
-const PLAY = ['MV', 'MZ'];
+const PLAY = ['MV', 'MZ', 'HTML5'];
 let games = [], delId = null;
 
 function status(t, err) { const s = $('#status'); s.textContent = t || ''; s.className = err ? 'err' : ''; }
@@ -61,7 +70,7 @@ function load() { try { games = JSON.parse(A.listGames()); } catch (e) { games =
 
 function render() {
   if (!games.length) {
-    $('#list').innerHTML = '<div class="empty"><b>Игр пока нет</b>Нажмите «+» и выберите папку с игрой RPG Maker. Игры MV и MZ запускаются, у всех остальных доступна галерея.</div>';
+    $('#list').innerHTML = '<div class="empty"><b>Игр пока нет</b>Нажмите «+» и выберите папку с игрой или архив. Игры MV и MZ запускаются, у всех остальных доступна галерея.</div>';
     return;
   }
   $('#list').innerHTML = games.slice().reverse().map(g => {
@@ -70,30 +79,33 @@ function render() {
     return `<div class="g">
       <div class="ic">${esc((g.name || '?').trim().charAt(0).toUpperCase())}${icon}</div>
       <div><div class="nm">${esc(g.name)}</div>
-      <div class="meta"><span class="tag">${esc(g.engine === '?' ? 'папка' : 'RPG Maker ' + g.engine)}</span>${esc(g.count || 0)} файлов</div></div>
+      <div class="meta"><span class="tag">${esc(g.engine === '?' ? 'папка' : g.engine === 'HTML5' ? 'HTML5' : 'RPG Maker ' + g.engine)}</span>${g.imported ? '<span class="tag">из архива</span>' : ''}${esc(g.count || 0)} файлов</div></div>
       <div class="acts">
         <button class="btn play" data-a="play" data-id="${esc(g.id)}" ${can ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Играть</button>
         <button class="btn" data-a="gal" data-id="${esc(g.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 5 5 3-3 5 5"/></svg>Галерея</button>
         <button class="btn sm" data-a="del" data-id="${esc(g.id)}" aria-label="Убрать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
       </div>
-      ${can ? '' : `<div class="note">${g.engine === '?' ? 'Игра RPG Maker не найдена в этой папке, доступна только галерея.' : 'Игры XP / VX / VX Ace требуют движок Ruby: здесь доступна только галерея.'}</div>`}
+      ${can ? '' : `<div class="note">${g.engine === '?' ? 'Игра RPG Maker не найдена в этой папке, доступна только галерея.' : g.engine === '2000/2003' ? 'RPG Maker 2000/2003 запускается в EasyRPG Player — здесь доступна галерея.' : 'Игры XP / VX / VX Ace требуют движок Ruby (как плагин JoiPlay) — здесь доступна галерея.'}</div>`}
     </div>`;
   }).join('');
 }
 
-$('#add').onclick = () => { status('Выберите папку с игрой (где лежит Game.exe или index.html)…'); A.addGame(); };
+$('#add').onclick = () => $('#addSheet').classList.add('show');
+$('#addNo').onclick = () => $('#addSheet').classList.remove('show');
+$('#optDir').onclick = () => { $('#addSheet').classList.remove('show'); status('Выберите папку с игрой (где лежит Game.exe или index.html)…'); A.addGame(); };
+$('#optZip').onclick = () => { $('#addSheet').classList.remove('show'); status('Выберите архив с игрой…'); A.importArchive(); };
 $('#list').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const id = b.dataset.id, g = games.find(x => x.id === id);
   if (b.dataset.a === 'play') A.play(id);
   else if (b.dataset.a === 'gal') location.href = 'gallery.html#' + id;
-  else { delId = id; $('#sheetText').textContent = `Убрать «${g ? g.name : ''}» из списка? Файлы игры на телефоне не удаляются.`; $('#sheet').classList.add('show'); }
+  else { delId = id; $('#sheetText').textContent = g && g.imported ? `Удалить «${g.name}»? Распакованные файлы игры будут удалены из приложения (сохранения тоже).` : `Убрать «${g ? g.name : ''}» из списка? Файлы игры на телефоне не удаляются.`; $('#sheet').classList.add('show'); }
 });
 $('#no').onclick = () => $('#sheet').classList.remove('show');
 $('#yes').onclick = () => { A.removeGame(delId); $('#sheet').classList.remove('show'); load(); };
 window.onNativeStatus = (t, err) => status(t, err);
 window.onGamesChanged = () => { status(''); load(); };
-window.onBack = () => { if ($('#sheet').classList.contains('show')) { $('#sheet').classList.remove('show'); return true; } return false; };
+window.onBack = () => { const o = document.querySelector('.sh.show'); if (o) { o.classList.remove('show'); return true; } return false; };
 if (A) load(); else status('Эта страница работает только внутри приложения.', true);
 }
 </script>

@@ -2,6 +2,7 @@ package uz.rpgm.player;
 
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
@@ -14,6 +15,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -31,9 +33,9 @@ public final class Games {
             ".ogg", ".m4a", ".mp3", ".wav", ".mid", ".midi", ".rpgmvo", ".ogg_", ".rpgmvm", ".m4a_",
             ".webm", ".mp4", ".ogv", ".rgssad", ".rgss2a", ".rgss3a", "system.json"};
 
-    /** Index of one game folder: lowercase relative path -> document uri. */
+    /** Index of one game folder: lowercase relative path -> Uri (linked folder) or File (imported). */
     static final class Index {
-        final HashMap<String, Uri> files = new HashMap<String, Uri>();
+        final HashMap<String, Object> files = new HashMap<String, Object>();
         final ArrayList<String> paths = new ArrayList<String>();
         final ArrayList<Long> sizes = new ArrayList<Long>();
         String webRoot = "";
@@ -63,33 +65,53 @@ public final class Games {
         return null;
     }
 
+    static File gamesDir(Context c) {
+        File d = new File(c.getFilesDir(), "games");
+        d.mkdirs();
+        return d;
+    }
+
+    static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] ch = f.listFiles();
+        if (ch != null) for (File x : ch) deleteTree(x);
+        f.delete();
+    }
+
     static synchronized void remove(Context c, String id) {
         JSONArray a = list(c), b = new JSONArray();
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             if (id.equals(o.optString("id"))) {
-                try {
-                    c.getContentResolver().releasePersistableUriPermission(Uri.parse(o.optString("uri")),
-                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                } catch (Exception ignored) {}
+                String dir = o.optString("dir", "");
+                if (dir.length() > 0) {
+                    deleteTree(new File(dir));
+                } else {
+                    try {
+                        c.getContentResolver().releasePersistableUriPermission(Uri.parse(o.optString("uri")),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (Exception ignored) {}
+                }
             } else b.put(o);
         }
         saveList(c, b);
         synchronized (CACHE) { CACHE.remove(id); }
     }
 
-    /** Scan a newly picked folder, detect engine and title, store it. */
-    static JSONObject add(Context c, Uri tree) throws Exception {
-        String id = String.valueOf(System.currentTimeMillis());
-        Index ix = scan(c, tree);
+    /** Register a linked folder (Uri tree) or an imported folder (File). */
+    static JSONObject add(Context c, Uri tree, File dir, String fallbackName, String id) throws Exception {
+        if (id == null) id = String.valueOf(System.currentTimeMillis());
+        Index ix = tree != null ? scanTree(c, tree) : scanDir(dir);
         JSONObject o = new JSONObject();
         o.put("id", id);
-        o.put("uri", tree.toString());
+        if (tree != null) o.put("uri", tree.toString());
+        if (dir != null) o.put("dir", dir.getAbsolutePath());
         o.put("engine", ix.engine);
         o.put("root", ix.webRoot);
-        o.put("name", title(c, tree, ix));
+        o.put("name", title(c, ix, fallbackName));
         o.put("count", ix.paths.size());
+        o.put("imported", dir != null);
         synchronized (Games.class) {
             JSONArray a = list(c);
             a.put(o);
@@ -106,14 +128,27 @@ public final class Games {
         }
         JSONObject g = find(c, id);
         if (g == null) throw new IOException("Игра не найдена");
-        Index ix = scan(c, Uri.parse(g.getString("uri")));
+        String dir = g.optString("dir", "");
+        Index ix = dir.length() > 0 ? scanDir(new File(dir)) : scanTree(c, Uri.parse(g.getString("uri")));
         synchronized (CACHE) { CACHE.put(id, ix); }
         return ix;
     }
 
-    static Index scan(Context c, Uri tree) {
+    static Index scanTree(Context c, Uri tree) {
         Index ix = new Index();
-        walk(c.getContentResolver(), tree, DocumentsContract.getTreeDocumentId(tree), "", ix, 0);
+        walkTree(c.getContentResolver(), tree, DocumentsContract.getTreeDocumentId(tree), "", ix, 0);
+        detect(ix);
+        return ix;
+    }
+
+    static Index scanDir(File dir) {
+        Index ix = new Index();
+        walkDir(dir, "", ix, 0);
+        detect(ix);
+        return ix;
+    }
+
+    static void detect(Index ix) {
         String best = null;
         for (String p : ix.files.keySet()) {
             String root = null, eng = null;
@@ -123,13 +158,30 @@ public final class Games {
                 best = root; ix.engine = eng;
             }
         }
-        if (best != null) { ix.webRoot = best; return ix; }
+        if (best != null) { ix.webRoot = best; return; }
         for (String p : ix.files.keySet()) {
-            if (p.endsWith(".rgss3a")) { ix.engine = "VX Ace"; ix.webRoot = dir(p); return ix; }
-            if (p.endsWith(".rgss2a")) { ix.engine = "VX"; ix.webRoot = dir(p); }
-            if (p.endsWith(".rgssad") && !"VX".equals(ix.engine)) { ix.engine = "XP"; ix.webRoot = dir(p); }
+            if (p.endsWith(".rgss3a") || p.endsWith("data/scripts.rvdata2")) { ix.engine = "VX Ace"; ix.webRoot = dir(p); return; }
         }
-        return ix;
+        for (String p : ix.files.keySet()) {
+            if (p.endsWith(".rgss2a") || p.endsWith("data/scripts.rvdata")) { ix.engine = "VX"; ix.webRoot = dir(p); return; }
+            if (p.endsWith(".rgssad") || p.endsWith("data/scripts.rxdata")) { ix.engine = "XP"; ix.webRoot = dir(p); }
+        }
+        if (!"?".equals(ix.engine)) return;
+        for (String p : ix.files.keySet()) {
+            if (p.endsWith("rpg_rt.ldb")) { ix.engine = "2000/2003"; ix.webRoot = dir(p); return; }
+        }
+        // Any other HTML5 game: the shortest index.html
+        for (String p : ix.files.keySet()) {
+            if (p.equals("index.html") || p.endsWith("/index.html")) {
+                String r = dir(p);
+                if (best == null || r.length() < best.length()) best = r;
+            }
+        }
+        if (best != null) { ix.engine = "HTML5"; ix.webRoot = best; }
+    }
+
+    static boolean playable(String engine) {
+        return "MV".equals(engine) || "MZ".equals(engine) || "HTML5".equals(engine);
     }
 
     private static String dir(String p) {
@@ -137,7 +189,7 @@ public final class Games {
         return i < 0 ? "" : p.substring(0, i + 1);
     }
 
-    private static void walk(ContentResolver cr, Uri tree, String docId, String prefix, Index ix, int depth) {
+    private static void walkTree(ContentResolver cr, Uri tree, String docId, String prefix, Index ix, int depth) {
         if (depth > 14) return;
         Uri ch = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId);
         Cursor cur = null;
@@ -153,7 +205,7 @@ public final class Games {
                 long size = cur.isNull(3) ? 0 : cur.getLong(3);
                 if (id == null || name == null) continue;
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    walk(cr, tree, id, prefix + name + "/", ix, depth + 1);
+                    walkTree(cr, tree, id, prefix + name + "/", ix, depth + 1);
                 } else {
                     String rel = prefix + name;
                     ix.files.put(rel.toLowerCase(Locale.ROOT), DocumentsContract.buildDocumentUriUsingTree(tree, id));
@@ -167,35 +219,61 @@ public final class Games {
         }
     }
 
-    private static String title(Context c, Uri tree, Index ix) {
+    private static void walkDir(File d, String prefix, Index ix, int depth) {
+        if (depth > 14) return;
+        File[] ch = d.listFiles();
+        if (ch == null) return;
+        for (File f : ch) {
+            if (f.isDirectory()) walkDir(f, prefix + f.getName() + "/", ix, depth + 1);
+            else {
+                String rel = prefix + f.getName();
+                ix.files.put(rel.toLowerCase(Locale.ROOT), f);
+                ix.paths.add(rel);
+                ix.sizes.add(f.length());
+            }
+        }
+    }
+
+    private static String title(Context c, Index ix, String fallback) {
         try {
             if ("MV".equals(ix.engine) || "MZ".equals(ix.engine)) {
-                Uri sys = ix.files.get(ix.webRoot + "data/system.json");
+                Object sys = ix.files.get(ix.webRoot + "data/system.json");
                 if (sys != null) {
                     String t = new JSONObject(readText(c, sys).replace("﻿", "")).optString("gameTitle", "").trim();
                     if (t.length() > 0) return t;
                 }
             } else {
-                Uri ini = ix.files.get(ix.webRoot + "game.ini");
+                Object ini = ix.files.get(ix.webRoot + "game.ini");
+                if (ini == null) ini = ix.files.get(ix.webRoot + "rpg_rt.ini");
                 if (ini != null) {
                     for (String line : readText(c, ini).split("\\r?\\n")) {
-                        if (line.toLowerCase(Locale.ROOT).startsWith("title=")) {
-                            String t = line.substring(6).trim();
+                        String l = line.trim();
+                        if (l.toLowerCase(Locale.ROOT).startsWith("title=") || l.toLowerCase(Locale.ROOT).startsWith("gametitle=")) {
+                            String t = l.substring(l.indexOf('=') + 1).trim();
                             if (t.length() > 0) return t;
                         }
                     }
                 }
             }
         } catch (Exception ignored) {}
-        String d = DocumentsContract.getTreeDocumentId(tree);
-        int i = Math.max(d.lastIndexOf('/'), d.lastIndexOf(':'));
-        String n = i >= 0 ? d.substring(i + 1) : d;
-        return n.length() > 0 ? n : "Игра";
+        return fallback != null && fallback.length() > 0 ? fallback : "Игра";
     }
 
-    static String readText(Context c, Uri u) throws IOException {
-        InputStream in = c.getContentResolver().openInputStream(u);
+    static String treeName(Uri tree) {
+        String d = DocumentsContract.getTreeDocumentId(tree);
+        int i = Math.max(d.lastIndexOf('/'), d.lastIndexOf(':'));
+        return i >= 0 ? d.substring(i + 1) : d;
+    }
+
+    static InputStream open(Context c, Object f) throws IOException {
+        if (f instanceof File) return new FileInputStream((File) f);
+        InputStream in = c.getContentResolver().openInputStream((Uri) f);
         if (in == null) throw new IOException("read");
+        return in;
+    }
+
+    static String readText(Context c, Object f) throws IOException {
+        InputStream in = open(c, f);
         try {
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[16384];
@@ -232,13 +310,15 @@ public final class Games {
         int i = p.lastIndexOf('.');
         String e = i < 0 ? "" : p.substring(i + 1);
         if (e.equals("html") || e.equals("htm")) return "text/html";
-        if (e.equals("js")) return "application/javascript";
+        if (e.equals("js") || e.equals("mjs")) return "application/javascript";
         if (e.equals("json")) return "application/json";
         if (e.equals("css")) return "text/css";
+        if (e.equals("wasm")) return "application/wasm";
         if (e.equals("png")) return "image/png";
         if (e.equals("jpg") || e.equals("jpeg")) return "image/jpeg";
         if (e.equals("webp")) return "image/webp";
         if (e.equals("gif")) return "image/gif";
+        if (e.equals("bmp")) return "image/bmp";
         if (e.equals("ogg")) return "audio/ogg";
         if (e.equals("m4a")) return "audio/mp4";
         if (e.equals("mp3")) return "audio/mpeg";
@@ -269,18 +349,24 @@ public final class Games {
         return h;
     }
 
+    static WebResourceResponse bytes(String mime, byte[] data) {
+        return new WebResourceResponse(mime, isText(mime) ? "utf-8" : null, 200, "OK", headers(), new ByteArrayInputStream(data));
+    }
+
     /** Serve a whole file, or bytes [s, e) when s >= 0. */
-    static WebResourceResponse serve(Context c, Uri u, String path, long s, long e) throws IOException {
+    static WebResourceResponse serve(Context c, Object f, String path, long s, long e) throws IOException {
         String m = mime(path);
-        String enc = isText(m) ? "utf-8" : null;
         if (s < 0) {
-            InputStream in = c.getContentResolver().openInputStream(u);
-            if (in == null) return notFound();
-            return new WebResourceResponse(m, enc, 200, "OK", headers(), in);
+            return new WebResourceResponse(m, isText(m) ? "utf-8" : null, 200, "OK", headers(), open(c, f));
         }
-        ParcelFileDescriptor pfd = c.getContentResolver().openFileDescriptor(u, "r");
-        if (pfd == null) return notFound();
-        FileInputStream in = new ParcelFileDescriptor.AutoCloseInputStream(pfd);
+        FileInputStream in;
+        if (f instanceof File) {
+            in = new FileInputStream((File) f);
+        } else {
+            ParcelFileDescriptor pfd = c.getContentResolver().openFileDescriptor((Uri) f, "r");
+            if (pfd == null) return notFound();
+            in = new ParcelFileDescriptor.AutoCloseInputStream(pfd);
+        }
         try {
             in.getChannel().position(s);
         } catch (Exception ex) {

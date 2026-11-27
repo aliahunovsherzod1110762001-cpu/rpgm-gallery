@@ -30,7 +30,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     static final String HOST = "app.local";
-    static final int REQ_FILES = 1, REQ_TREE = 2;
+    static final int REQ_FILES = 1, REQ_TREE = 2, REQ_ARCHIVE = 3;
 
     WebView web;
     ValueCallback<Uri[]> fileCb;
@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
                     p.append(seg.get(i));
                 }
                 String path = p.toString();
-                Uri f = Games.index(this, id).files.get(path.toLowerCase(Locale.ROOT));
+                Object f = Games.index(this, id).files.get(path.toLowerCase(Locale.ROOT));
                 if (f == null) return Games.notFound();
                 String qs = u.getQueryParameter("s"), qe = u.getQueryParameter("e");
                 long st = qs == null ? -1 : Long.parseLong(qs);
@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
                 new Thread(new Runnable() {
                     @Override public void run() {
                         try {
-                            JSONObject g = Games.add(MainActivity.this, tree);
+                            JSONObject g = Games.add(MainActivity.this, tree, null, Games.treeName(tree), null);
                             js("window.onGamesChanged&&onGamesChanged(" + JSONObject.quote(g.optString("id")) + ")");
                         } catch (Exception e) {
                             js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote("Ошибка: " + e.getMessage()) + ",true)");
@@ -165,7 +165,37 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (req == REQ_ARCHIVE) {
+            if (res == RESULT_OK && data != null && data.getData() != null) importArchive(data.getData());
+            else js("window.onNativeStatus&&onNativeStatus('')");
+            return;
+        }
         super.onActivityResult(req, res, data);
+    }
+
+    void status(String t) {
+        js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote(t) + ")");
+    }
+
+    void importArchive(final Uri src) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String id = String.valueOf(System.currentTimeMillis());
+                File dest = new File(Games.gamesDir(MainActivity.this), id);
+                try {
+                    String name = Archive.baseName(Archive.displayName(MainActivity.this, src));
+                    Archive.extract(MainActivity.this, src, dest, new Archive.Progress() {
+                        @Override public void update(String text) { status(text); }
+                    });
+                    status("Ищу игру в архиве…");
+                    JSONObject g = Games.add(MainActivity.this, null, dest, name, id);
+                    js("window.onGamesChanged&&onGamesChanged(" + JSONObject.quote(g.optString("id")) + ")");
+                } catch (Throwable e) {
+                    Games.deleteTree(dest);
+                    js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote("Ошибка импорта: " + e.getMessage()) + ",true)");
+                }
+            }
+        }).start();
     }
 
     @Override
@@ -195,6 +225,22 @@ public class MainActivity extends Activity {
                         startActivityForResult(i, REQ_TREE);
                     } catch (Exception e) {
                         toast("Выбор папки не поддерживается");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void importArchive() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    try {
+                        startActivityForResult(i, REQ_ARCHIVE);
+                    } catch (Exception e) {
+                        toast("Не удалось открыть выбор файла");
                     }
                 }
             });
