@@ -85,9 +85,9 @@ public final class Games {
             if (o == null) continue;
             if (id.equals(o.optString("id"))) {
                 String dir = o.optString("dir", "");
-                if (dir.length() > 0) {
+                if (dir.length() > 0 && !o.optBoolean("external")) {
                     deleteTree(new File(dir));
-                } else {
+                } else if (o.has("uri")) {
                     try {
                         c.getContentResolver().releasePersistableUriPermission(Uri.parse(o.optString("uri")),
                                 Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -100,6 +100,39 @@ public final class Games {
     }
 
     /** Register a linked folder (Uri tree) or an imported folder (File). */
+    /** "All files access" (Android 11+) or legacy storage permission (Android 8-10). */
+    static boolean hasStorage(Context c) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) return android.os.Environment.isExternalStorageManager();
+        return c.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Real path of a SAF tree on primary storage or an SD card, if it can be read directly. */
+    static File treePath(Context c, Uri tree) {
+        try {
+            if (!hasStorage(c)) return null;
+            String d = DocumentsContract.getTreeDocumentId(tree);
+            int i = d.indexOf(':');
+            if (i < 0) return null;
+            String vol = d.substring(0, i), rel = d.substring(i + 1);
+            File base = "primary".equalsIgnoreCase(vol) ? android.os.Environment.getExternalStorageDirectory() : new File("/storage/" + vol);
+            File f = rel.length() > 0 ? new File(base, rel) : base;
+            return f.isDirectory() && f.canRead() ? f : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Download/RPGM Player/<name> (unique), when the app may write there. */
+    static File downloadsTarget(Context c, String name) {
+        if (!hasStorage(c)) return null;
+        File root = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "RPGM Player");
+        String clean = name.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        if (clean.length() == 0) clean = "Игра";
+        File f = new File(root, clean);
+        for (int n = 2; f.exists(); n++) f = new File(root, clean + " (" + n + ")");
+        return f.mkdirs() ? f : null;
+    }
+
     static JSONObject add(Context c, Uri tree, File dir, String fallbackName, String id) throws Exception {
         if (id == null) id = String.valueOf(System.currentTimeMillis());
         Index ix = tree != null ? scanTree(c, tree) : scanDir(dir);
@@ -112,6 +145,7 @@ public final class Games {
         o.put("name", title(c, ix, fallbackName));
         o.put("count", ix.paths.size());
         o.put("imported", dir != null);
+        o.put("external", dir != null && !dir.getAbsolutePath().startsWith(c.getFilesDir().getAbsolutePath()));
         synchronized (Games.class) {
             JSONArray a = list(c);
             a.put(o);

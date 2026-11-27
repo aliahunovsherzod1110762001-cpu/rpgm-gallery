@@ -38,6 +38,7 @@ main{padding:8px 12px 40px;display:grid;gap:10px}
 .opt svg{flex:none;width:28px;height:28px;color:var(--gold)}
 .opt span{color:var(--dim);font-size:13px}
 .opt b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+.sh .in .row .btn svg{width:18px;height:18px}
 .sh .in{width:100%;background:var(--card);border-radius:18px 18px 0 0;padding:20px;display:grid;gap:12px}
 .sh p{margin:0}
 .row{display:flex;gap:10px}
@@ -53,8 +54,18 @@ main{padding:8px 12px 40px;display:grid;gap:10px}
 <main id="list"></main>
 <div id="addSheet" class="sh"><div class="in">
   <button class="opt" id="optDir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h7l2 2h9v11H3z"/></svg><span><b>Папка с игрой</b>Игра остаётся на месте, приложение читает её оттуда</span></button>
-  <button class="opt" id="optZip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18H6z"/><path d="M11 5h2M11 8h2M11 11h2M10 14h4v3h-4z"/></svg><span><b>Импорт из архива</b>ZIP, 7z или RAR: игра распакуется внутрь приложения</span></button>
+  <button class="opt" id="optZip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18H6z"/><path d="M11 5h2M11 8h2M11 11h2M10 14h4v3h-4z"/></svg><span><b>Архив с игрой</b>ZIP, 7z или RAR — распакуется в «Загрузки/RPGM Player»</span></button>
+  <button class="opt" id="optView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 5 5 3-3 5 5"/></svg><span><b>Открыть файлы в галерее</b>Быстрый просмотр без добавления в библиотеку</span></button>
   <button class="btn" id="addNo">Отмена</button></div></div>
+<div id="permSheet" class="sh"><div class="in">
+  <p><b>Нужен доступ к файлам</b></p>
+  <p style="color:var(--dim);font-size:14px">Чтобы распаковывать игры в «Загрузки/RPGM Player» и запускать игры прямо из их папок, разрешите приложению «Доступ ко всем файлам». Так же работает JoiPlay.</p>
+  <div class="row"><button class="btn" id="permNo">Без доступа</button><button class="btn play" id="permYes">Разрешить</button></div></div></div>
+<div id="readySheet" class="sh"><div class="in">
+  <p id="readyTitle" style="font-size:18px;font-weight:600"></p>
+  <p id="readyText" style="color:var(--dim);font-size:14px"></p>
+  <div class="row"><button class="btn play" id="readyPlay"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Играть</button><button class="btn" id="readyGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 5 5 3-3 5 5"/></svg>Галерея</button></div>
+  <button class="btn" id="readyLater">Позже</button></div></div>
 <div id="sheet" class="sh"><div class="in"><p id="sheetText"></p><div class="row"><button class="btn" id="no">Отмена</button><button class="btn del" id="yes">Убрать</button></div></div></div>
 <script>
 {
@@ -64,11 +75,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
 const PLAY = ['MV', 'MZ', 'HTML5'];
 const RGSS = ['XP', 'VX', 'VX Ace'];
-let rgssOk = false;
+let rgssOk = false, rgssDirect = false;
 let games = [], delId = null;
 
 function status(t, err) { const s = $('#status'); s.textContent = t || ''; s.className = err ? 'err' : ''; }
-function load() { try { games = JSON.parse(A.listGames()); } catch (e) { games = []; } try { rgssOk = !!A.hasRgss(); } catch (e) { rgssOk = false; } render(); }
+function load() { try { games = JSON.parse(A.listGames()); } catch (e) { games = []; } try { rgssOk = !!A.hasRgss(); rgssDirect = !!A.hasStorage(); } catch (e) { rgssOk = false; } render(); }
 
 function render() {
   if (!games.length) {
@@ -81,13 +92,13 @@ function render() {
     return `<div class="g">
       <div class="ic">${esc((g.name || '?').trim().charAt(0).toUpperCase())}${icon}</div>
       <div><div class="nm">${esc(g.name)}</div>
-      <div class="meta"><span class="tag">${esc(g.engine === '?' ? 'папка' : g.engine === 'HTML5' ? 'HTML5' : 'RPG Maker ' + g.engine)}</span>${g.imported ? '<span class="tag">из архива</span>' : ''}${esc(g.count || 0)} файлов</div></div>
+      <div class="meta"><span class="tag">${esc(g.engine === '?' ? 'папка' : g.engine === 'HTML5' ? 'HTML5' : 'RPG Maker ' + g.engine)}</span>${g.external ? '<span class="tag">Загрузки</span>' : g.imported ? '<span class="tag">в приложении</span>' : ''}${esc(g.count || 0)} файлов</div></div>
       <div class="acts">
         <button class="btn play" data-a="play" data-id="${esc(g.id)}" ${can ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Играть</button>
         <button class="btn" data-a="gal" data-id="${esc(g.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 5 5 3-3 5 5"/></svg>Галерея</button>
         <button class="btn sm" data-a="del" data-id="${esc(g.id)}" aria-label="Убрать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
       </div>
-      ${can && RGSS.includes(g.engine) && !g.imported ? '<div class="note">При первом запуске игра скопируется во внутреннюю память приложения.</div>' : ''}
+      ${can && RGSS.includes(g.engine) && !g.imported && !rgssDirect ? '<div class="note">При первом запуске игра скопируется во внутреннюю память приложения.</div>' : ''}
       ${can ? '' : `<div class="note">${g.engine === '?' ? 'Игра RPG Maker не найдена в этой папке, доступна только галерея.' : g.engine === '2000/2003' ? 'RPG Maker 2000/2003 запускается в EasyRPG Player — здесь доступна галерея.' : 'Движок XP / VX / VX Ace не встроен в эту версию — доступна галерея.'}</div>`}
     </div>`;
   }).join('');
@@ -96,7 +107,37 @@ function render() {
 $('#add').onclick = () => $('#addSheet').classList.add('show');
 $('#addNo').onclick = () => $('#addSheet').classList.remove('show');
 $('#optDir').onclick = () => { $('#addSheet').classList.remove('show'); status('Выберите папку с игрой (где лежит Game.exe или index.html)…'); A.addGame(); };
-$('#optZip').onclick = () => { $('#addSheet').classList.remove('show'); status('Выберите архив с игрой…'); A.importArchive(); };
+const hide = id => $(id).classList.remove('show');
+const show = id => $(id).classList.add('show');
+let pendingImport = false;
+function pickArchive() { status('Выберите архив с игрой…'); A.importArchive(); }
+$('#optZip').onclick = () => {
+  hide('#addSheet');
+  let ok = false; try { ok = A.hasStorage(); } catch (e) {}
+  if (ok) pickArchive(); else { pendingImport = true; show('#permSheet'); }
+};
+$('#optView').onclick = () => { hide('#addSheet'); location.href = 'gallery.html'; };
+$('#permYes').onclick = () => { hide('#permSheet'); A.requestStorage(); };
+$('#permNo').onclick = () => { hide('#permSheet'); pendingImport = false; status('Игра распакуется во внутреннюю память приложения.'); pickArchive(); };
+window.onAppResume = () => {
+  load();
+  if (pendingImport) { let ok = false; try { ok = A.hasStorage(); } catch (e) {} if (ok) { pendingImport = false; pickArchive(); } }
+};
+let readyId = null;
+function offer(id) {
+  const g = games.find(x => x.id === id); if (!g) return;
+  readyId = id;
+  const can = PLAY.includes(g.engine) || (rgssOk && RGSS.includes(g.engine));
+  const eng = g.engine === '?' ? 'Игра RPG Maker не найдена — доступна галерея.' : (g.engine === 'HTML5' ? 'HTML5' : 'RPG Maker ' + g.engine);
+  const where = g.external && g.dir ? ' · ' + g.dir.replace(/^.*\/Download\//, 'Загрузки/') : '';
+  $('#readyTitle').textContent = g.name;
+  $('#readyText').textContent = eng + where + (can || g.engine === '?' ? '' : ' · запуск этой игры не поддерживается');
+  $('#readyPlay').disabled = !can;
+  show('#readySheet');
+}
+$('#readyPlay').onclick = () => { hide('#readySheet'); const g = games.find(x => x.id === readyId); if (g && RGSS.includes(g.engine) && !g.imported) status('Готовлю игру…'); A.play(readyId); };
+$('#readyGal').onclick = () => { hide('#readySheet'); location.href = 'gallery.html#' + readyId; };
+$('#readyLater').onclick = () => hide('#readySheet');
 $('#list').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const id = b.dataset.id, g = games.find(x => x.id === id);
@@ -105,12 +146,12 @@ $('#list').addEventListener('click', e => {
     A.play(id);
   }
   else if (b.dataset.a === 'gal') location.href = 'gallery.html#' + id;
-  else { delId = id; $('#sheetText').textContent = g && g.imported ? `Удалить «${g.name}»? Распакованные файлы игры будут удалены из приложения (сохранения тоже).` : `Убрать «${g ? g.name : ''}» из списка? Файлы игры на телефоне не удаляются.`; $('#sheet').classList.add('show'); }
+  else { delId = id; $('#sheetText').textContent = g && g.imported && !g.external ? `Удалить «${g.name}»? Распакованные файлы игры будут удалены из приложения (сохранения тоже).` : `Убрать «${g ? g.name : ''}» из списка? Файлы игры на телефоне не удаляются.`; $('#sheet').classList.add('show'); }
 });
 $('#no').onclick = () => $('#sheet').classList.remove('show');
 $('#yes').onclick = () => { A.removeGame(delId); $('#sheet').classList.remove('show'); load(); };
 window.onNativeStatus = (t, err) => status(t, err);
-window.onGamesChanged = () => { status(''); load(); };
+window.onGamesChanged = id => { status(''); load(); if (id) offer(id); };
 window.onBack = () => { const o = document.querySelector('.sh.show'); if (o) { o.classList.remove('show'); return true; } return false; };
 if (A) load(); else status('Эта страница работает только внутри приложения.', true);
 }

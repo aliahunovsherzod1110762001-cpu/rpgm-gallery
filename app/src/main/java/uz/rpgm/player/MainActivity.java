@@ -179,12 +179,18 @@ public class MainActivity extends Activity {
                 status("Движок XP / VX / VX Ace не встроен в эту версию приложения.");
                 return;
             }
-            Games.copyToInternal(this, id, new Archive.Progress() {
-                @Override public void update(String text) { status(text); }
-            });
             JSONObject g = Games.find(this, id);
+            File base = g.optString("dir", "").length() > 0 ? new File(g.getString("dir")) : null;
+            if (base == null && g.has("uri")) base = Games.treePath(this, Uri.parse(g.getString("uri")));
+            if (base == null) {
+                Games.copyToInternal(this, id, new Archive.Progress() {
+                    @Override public void update(String text) { status(text); }
+                });
+                g = Games.find(this, id);
+                base = new File(g.getString("dir"));
+            }
             Games.Index ix = Games.index(this, id);
-            File root = new File(g.getString("dir"), ix.webRoot);
+            File root = new File(base, ix.webRoot);
             // Stop a previous RGSS game: its Ruby VM cannot be restarted in place.
             android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
             List<android.app.ActivityManager.RunningAppProcessInfo> procs = am.getRunningAppProcesses();
@@ -198,11 +204,28 @@ public class MainActivity extends Activity {
             i.putExtra("game_path", root.getAbsolutePath());
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             status("");
-            js("window.onGamesChanged&&onGamesChanged('')");
             startActivity(i);
         } catch (Throwable e) {
             js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote("Ошибка запуска: " + e.getMessage()) + ",true)");
         }
+    }
+
+    static String shortPath(File f) {
+        String p = f.getAbsolutePath();
+        int i = p.indexOf("/Download/");
+        return i >= 0 ? "Загрузки/" + p.substring(i + 10) : "память приложения";
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.onAppResume&&onAppResume()", null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (web != null) web.evaluateJavascript("window.onAppResume&&onAppResume()", null);
     }
 
     void status(String t) {
@@ -213,9 +236,11 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 String id = String.valueOf(System.currentTimeMillis());
-                File dest = new File(Games.gamesDir(MainActivity.this), id);
+                String name = Archive.baseName(Archive.displayName(MainActivity.this, src));
+                File dest = Games.downloadsTarget(MainActivity.this, name);
+                if (dest == null) dest = new File(Games.gamesDir(MainActivity.this), id);
                 try {
-                    String name = Archive.baseName(Archive.displayName(MainActivity.this, src));
+                    status("Распаковка в " + shortPath(dest) + "…");
                     Archive.extract(MainActivity.this, src, dest, new Archive.Progress() {
                         @Override public void update(String text) { status(text); }
                     });
@@ -283,6 +308,33 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void removeGame(String id) { Games.remove(MainActivity.this, id); }
+
+        @JavascriptInterface
+        public boolean hasStorage() { return Games.hasStorage(MainActivity.this); }
+
+        @JavascriptInterface
+        public void requestStorage() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.parse("package:" + getPackageName()));
+                            startActivity(i);
+                        } else {
+                            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                                    android.Manifest.permission.READ_EXTERNAL_STORAGE}, 7);
+                        }
+                    } catch (Exception e) {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                        } catch (Exception e2) {
+                            toast("Откройте настройки приложения и разрешите доступ к файлам");
+                        }
+                    }
+                }
+            });
+        }
 
         @JavascriptInterface
         public boolean hasRgss() { return Games.hasRgssEngine(MainActivity.this); }
