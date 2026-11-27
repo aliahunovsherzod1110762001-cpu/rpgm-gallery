@@ -46,6 +46,20 @@ jobs:
           sudo apt-get install -y -qq meson ninja-build autoconf automake autopoint gettext libtool pkg-config cmake gperf bison ruby xxd wget nasm
           echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
 
+      - name: Pre-fetch sources from mirrors
+        run: |
+          cd rgss-src/android/deps
+          if [ ! -d libiconv ]; then
+            for u in https://mirrors.kernel.org/gnu/libiconv/libiconv-1.18.tar.gz \
+                     https://ftpmirror.gnu.org/libiconv/libiconv-1.18.tar.gz \
+                     https://mirror.csclub.uwaterloo.ca/gnu/libiconv/libiconv-1.18.tar.gz \
+                     https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz; do
+              echo "trying $u"
+              if wget -q --tries=3 --timeout=60 -O libiconv.tgz "$u"; then break; fi
+            done
+            tar -xzf libiconv.tgz && mv libiconv-1.18 libiconv && rm -f libiconv.tgz
+          fi
+
       - name: Build RGSS engine (arm64)
         id: rgss
         continue-on-error: true
@@ -53,7 +67,7 @@ jobs:
         run: |
           set -o pipefail
           cd rgss-src/android
-          ABIS=arm64-v8a ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash build.sh 2>&1 | tee "$GITHUB_WORKSPACE/rgss-build.log"
+          ABIS=arm64-v8a ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash -x build.sh 2>&1 | tee "$GITHUB_WORKSPACE/rgss-build.log"
 
       - name: Publish build log
         if: always()
