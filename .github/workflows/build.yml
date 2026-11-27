@@ -49,6 +49,8 @@ jobs:
           python3 -m venv /opt/cmake3
           /opt/cmake3/bin/pip install -q "cmake==3.31.6"
           echo "/opt/cmake3/bin" >> "$GITHUB_PATH"
+          # Ruby's cross "make install" also writes default gems to the host gem dir.
+          sudo mkdir -p /var/lib/gems/3.1.0 && sudo chmod -R a+rwX /var/lib/gems
 
       - name: Pre-fetch sources from mirrors
         run: |
