@@ -159,12 +159,18 @@ public final class Games {
             }
         }
         if (best != null) { ix.webRoot = best; return; }
-        for (String p : ix.files.keySet()) {
-            if (p.endsWith(".rgss3a") || p.endsWith("data/scripts.rvdata2")) { ix.engine = "VX Ace"; ix.webRoot = dir(p); return; }
-        }
-        for (String p : ix.files.keySet()) {
-            if (p.endsWith(".rgss2a") || p.endsWith("data/scripts.rvdata")) { ix.engine = "VX"; ix.webRoot = dir(p); return; }
-            if (p.endsWith(".rgssad") || p.endsWith("data/scripts.rxdata")) { ix.engine = "XP"; ix.webRoot = dir(p); }
+        String[][] rgss = {
+                {".rgss3a", "VX Ace"}, {"data/scripts.rvdata2", "VX Ace"},
+                {".rgss2a", "VX"}, {"data/scripts.rvdata", "VX"},
+                {".rgssad", "XP"}, {"data/scripts.rxdata", "XP"}};
+        for (String[] r : rgss) {
+            String found = null;
+            for (String p : ix.files.keySet()) {
+                if (!p.endsWith(r[0])) continue;
+                String root = r[0].startsWith(".") ? dir(p) : p.substring(0, p.length() - r[0].length());
+                if (found == null || root.length() < found.length()) found = root;
+            }
+            if (found != null) { ix.engine = r[1]; ix.webRoot = found; return; }
         }
         if (!"?".equals(ix.engine)) return;
         for (String p : ix.files.keySet()) {
@@ -180,8 +186,65 @@ public final class Games {
         if (best != null) { ix.engine = "HTML5"; ix.webRoot = best; }
     }
 
-    static boolean playable(String engine) {
-        return "MV".equals(engine) || "MZ".equals(engine) || "HTML5".equals(engine);
+    static boolean isRgss(String engine) {
+        return "XP".equals(engine) || "VX".equals(engine) || "VX Ace".equals(engine);
+    }
+
+    /** True when the RGSS engine module (mkxp-z) is packaged in this build. */
+    static boolean hasRgssEngine(Context c) {
+        try {
+            Class.forName("com.mkxpz.MainActivity", false, c.getClassLoader());
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Copies a linked (SAF) game folder into the app so native engines can read it. */
+    static void copyToInternal(Context c, String id, Archive.Progress p) throws Exception {
+        JSONObject g = find(c, id);
+        if (g == null) throw new IOException("Игра не найдена");
+        if (g.optString("dir", "").length() > 0) return;
+        Index ix = index(c, id);
+        File dest = new File(gamesDir(c), id);
+        byte[] buf = new byte[1 << 16];
+        try {
+            for (int i = 0; i < ix.paths.size(); i++) {
+                String rel = ix.paths.get(i);
+                Object src = ix.files.get(rel.toLowerCase(Locale.ROOT));
+                File f = Archive.safe(dest, rel);
+                f.getParentFile().mkdirs();
+                InputStream in = open(c, src);
+                java.io.OutputStream out = new java.io.FileOutputStream(f);
+                try {
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } finally {
+                    in.close();
+                    out.close();
+                }
+                if (i % 25 == 0) p.update("Копирую игру: " + (i + 1) + " / " + ix.paths.size());
+            }
+        } catch (Exception e) {
+            deleteTree(dest);
+            throw e;
+        }
+        synchronized (Games.class) {
+            JSONArray a = list(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && id.equals(o.optString("id"))) {
+                    try {
+                        c.getContentResolver().releasePersistableUriPermission(Uri.parse(o.optString("uri")), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (Exception ignored) {}
+                    o.remove("uri");
+                    o.put("dir", dest.getAbsolutePath());
+                    o.put("imported", true);
+                }
+            }
+            saveList(c, a);
+        }
+        synchronized (CACHE) { CACHE.remove(id); }
     }
 
     private static String dir(String p) {

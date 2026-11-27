@@ -173,6 +173,38 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
     }
 
+    void launchRgss(String id) {
+        try {
+            if (!Games.hasRgssEngine(this)) {
+                status("Движок XP / VX / VX Ace не встроен в эту версию приложения.");
+                return;
+            }
+            Games.copyToInternal(this, id, new Archive.Progress() {
+                @Override public void update(String text) { status(text); }
+            });
+            JSONObject g = Games.find(this, id);
+            Games.Index ix = Games.index(this, id);
+            File root = new File(g.getString("dir"), ix.webRoot);
+            // Stop a previous RGSS game: its Ruby VM cannot be restarted in place.
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            List<android.app.ActivityManager.RunningAppProcessInfo> procs = am.getRunningAppProcesses();
+            if (procs != null) {
+                for (android.app.ActivityManager.RunningAppProcessInfo p : procs) {
+                    if (p.processName != null && p.processName.endsWith(":rgss")) android.os.Process.killProcess(p.pid);
+                }
+            }
+            Intent i = new Intent();
+            i.setClassName(this, "com.mkxpz.MainActivity");
+            i.putExtra("game_path", root.getAbsolutePath());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            status("");
+            js("window.onGamesChanged&&onGamesChanged('')");
+            startActivity(i);
+        } catch (Throwable e) {
+            js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote("Ошибка запуска: " + e.getMessage()) + ",true)");
+        }
+    }
+
     void status(String t) {
         js("window.onNativeStatus&&onNativeStatus(" + JSONObject.quote(t) + ")");
     }
@@ -253,7 +285,17 @@ public class MainActivity extends Activity {
         public void removeGame(String id) { Games.remove(MainActivity.this, id); }
 
         @JavascriptInterface
-        public void play(String id) {
+        public boolean hasRgss() { return Games.hasRgssEngine(MainActivity.this); }
+
+        @JavascriptInterface
+        public void play(final String id) {
+            JSONObject g = Games.find(MainActivity.this, id);
+            if (g != null && Games.isRgss(g.optString("engine"))) {
+                new Thread(new Runnable() {
+                    @Override public void run() { launchRgss(id); }
+                }).start();
+                return;
+            }
             Intent i = new Intent(MainActivity.this, GameActivity.class);
             i.putExtra("id", id);
             startActivity(i);

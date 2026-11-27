@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.library'
+}
+
+// RGSS engine plugin: mkxp-z (GPLv2+) built from https://codeberg.org/warmwinter/mkxp-z
+// The workflow clones it into ../rgss-src and builds the native libraries first.
+def src = rootProject.file('rgss-src/android/app/src/main')
+
+android {
+    namespace 'com.mkxpz'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 21
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'src/main/AndroidManifest.xml'
+            java.srcDirs = [new File(src, 'java')]
+            res.srcDirs = [new File(src, 'res')]
+            jniLibs.srcDirs = [new File(src, 'jniLibs')]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'com.intuit.sdp:sdp-android:1.1.0'
+}

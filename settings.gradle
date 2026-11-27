@@ -6,3 +6,8 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'RPGMPlayer'
 include ':app'
+
+// The RGSS (XP / VX / VX Ace) engine is included only when its native libraries were built.
+if (file('rgss-src/android/app/src/main/jniLibs/arm64-v8a/libmkxp-z.so').exists()) {
+    include ':rgss'
+}

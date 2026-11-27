@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+
+    <application android:extractNativeLibs="true">
+        <!-- mkxp-z runs in its own process: it calls System.exit() on close,
+             and the Ruby VM cannot be restarted inside one process. -->
+        <activity
+            android:name="com.mkxpz.MainActivity"
+            android:process=":rgss"
+            android:label="RPGM Player — RGSS"
+            android:theme="@style/AppTheme"
+            android:launchMode="singleTask"
+            android:taskAffinity="uz.rpgm.player.rgss"
+            android:excludeFromRecents="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:immersive="true"
+            android:exported="false">
+            <meta-data android:name="mkxp_debug" android:value="false" />
+        </activity>
+    </application>
+</manifest>

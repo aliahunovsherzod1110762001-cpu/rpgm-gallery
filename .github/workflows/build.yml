@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      NDK_VERSION: 27.3.13750724
     steps:
       - uses: actions/checkout@v4
 
@@ -19,6 +22,53 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # ---------- RGSS engine (RPG Maker XP / VX / VX Ace): mkxp-z, GPLv2+ ----------
+      - name: Get RGSS engine source
+        run: |
+          git clone --depth 1 https://codeberg.org/warmwinter/mkxp-z rgss-src
+          git -C rgss-src rev-parse HEAD | tee rgss-rev.txt
+          python3 .github/patch_rgss.py
+
+      - name: Restore engine dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            rgss-src/android/deps
+            !rgss-src/android/deps/Makefile
+            !rgss-src/android/deps/get_deps.sh
+            !rgss-src/android/deps/vars.sh
+          key: rgss-deps-v1-${{ hashFiles('rgss-src/android/deps/Makefile', 'rgss-src/android/deps/get_deps.sh') }}
+          restore-keys: rgss-deps-v1-
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq meson ninja-build autoconf automake autopoint gettext libtool pkg-config cmake gperf bison ruby xxd wget nasm
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+
+      - name: Build RGSS engine (arm64)
+        id: rgss
+        continue-on-error: true
+        timeout-minutes: 180
+        run: |
+          set -o pipefail
+          cd rgss-src/android
+          ABIS=arm64-v8a ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash build.sh 2>&1 | tee "$GITHUB_WORKSPACE/rgss-build.log"
+
+      - name: Publish build log
+        if: always()
+        run: |
+          mkdir -p /tmp/logs
+          echo "run ${{ github.run_number }} rgss=${{ steps.rgss.outcome }}" > /tmp/logs/status.txt
+          tail -n 800 rgss-build.log > /tmp/logs/rgss-build.log 2>/dev/null || true
+          grep -n -i -E "error|fatal|failed" rgss-build.log | tail -n 200 > /tmp/logs/rgss-errors.log 2>/dev/null || true
+          cd /tmp/logs
+          git init -q -b ci-logs
+          git -c user.name=github-actions -c user.email=actions@github.com add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "logs ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-logs
+
+      # ---------- App ----------
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -39,5 +89,7 @@ jobs:
         with:
           tag_name: v1.${{ github.run_number }}
           name: RPGM Player 1.${{ github.run_number }}
-          body: Скачайте RPGM-Player.apk ниже и установите на телефон.
+          body: |
+            Скачайте RPGM-Player.apk ниже и установите на телефон.
+            Движок XP / VX / VX Ace (mkxp-z): ${{ steps.rgss.outcome == 'success' && 'встроен' || 'не собран в этой версии' }}.
           files: RPGM-Player.apk
