@@ -59,7 +59,11 @@ def tts(text, speaker, sr):
     errs = []
     for kw in (good or VARIANTS):
         try:
-            a = model.apply_tts(text=text, speaker=speaker, sample_rate=sr, **kw)
+            extra = {"lang": speaker.split("_")[0]} if "_" in speaker else {}
+            try:
+                a = model.apply_tts(text=text, speaker=speaker, sample_rate=sr, **kw, **extra)
+            except TypeError:
+                a = model.apply_tts(text=text, speaker=speaker, sample_rate=sr, **kw)
             if not good: good.append(kw)
             return a
         except Exception:
