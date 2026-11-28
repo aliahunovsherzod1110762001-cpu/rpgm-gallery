@@ -72,9 +72,11 @@ def tts(text, speaker, sr):
 try:
     sys.stderr.write("apply_tts" + str(inspect.signature(model.apply_tts)) + "\n")
     if os.environ.get("SILERO_DEBUG"):
-        for fn in ("process_simple_text", "prepare_tts_model_input"):
-            sys.stderr.write("=== " + fn + "\n" + inspect.getsource(getattr(model, fn)) + "\n")
-        sys.stderr.write("attrs: " + repr({k: (v if isinstance(v, (str, int, list, dict, tuple)) and len(repr(v)) < 600 else type(v).__name__) for k, v in vars(model).items()})[:4000] + "\n")
+        zr = imp.zip_reader
+        for name in zr.get_all_records():
+            if name.endswith("multi_acc_v3_package.py"):
+                src = zr.get_record(name).decode("utf-8", "replace").splitlines()
+                sys.stderr.write("=== " + name + "\n" + "\n".join(f"{i+1}: {l}" for i, l in enumerate(src) if 150 <= i <= 250) + "\n")
 except Exception as e:
     sys.stderr.write("debug failed " + repr(e) + "\n")
 
