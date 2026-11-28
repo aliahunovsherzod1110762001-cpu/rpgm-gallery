@@ -175,6 +175,12 @@ class Api:
         _save(f, cfg)
         return True
 
+    def tts_prepare(self, engine, voice):
+        def progress(msg, frac=None):
+            if self.window:
+                self.window.evaluate_js("window.onVoiceDl && onVoiceDl(%s, %s)" % (json.dumps(msg), json.dumps(frac)))
+        return voices.prepare(engine, voice, progress)
+
     def tts_preview(self, engine, voice, text, rate, key=""):
         return voices.preview(engine, voice, text, float(rate), key)
 
@@ -230,7 +236,34 @@ class Api:
             webbrowser.open(url)
 
 
+def selftest(out_file):
+    """Runs inside the frozen .exe in CI: checks that every bundled engine really works."""
+    import traceback
+    lines = []
+
+    def run(name, fn):
+        try:
+            lines.append(f"{name}: OK -> {fn()}")
+        except Exception:
+            lines.append(f"{name}: FAIL\n{traceback.format_exc()}")
+    run("version", lambda: updater.current_version(HERE))
+    run("ui files", lambda: sorted(p.name for p in (HERE / "ui").iterdir()))
+    run("google", lambda: engines.google(["こんにちは"], "ja", "ru"))
+    run("bing", lambda: engines.bing(["こんにちは"], "ja", "ru"))
+    run("yandex", lambda: engines.yandex(["こんにちは"], "ja", "ru"))
+    run("edge voices", lambda: len(voices.edge_voices("ru")))
+    run("edge synth", lambda: voices.prepare("edge", "ru-RU-SvetlanaNeural"))
+    run("piper voices", lambda: len(voices.piper_voices("ru")))
+    run("piper synth", lambda: (voices.prepare("piper", "ru_RU-irina-medium"),
+                                voices.preview("piper", "ru_RU-irina-medium", "Привет", 1.0)[:40]))
+    run("argos", lambda: engines.argos(["Hello"], "en", "ru"))
+    Path(out_file).write_text("\n".join(lines), "utf-8")
+
+
 def main():
+    if "--selftest" in sys.argv:
+        selftest(sys.argv[sys.argv.index("--selftest") + 1])
+        return
     try:
         live.SERVER.start()
     except Exception:

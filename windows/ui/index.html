@@ -21,6 +21,12 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .ri small{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .ri .x{flex:none;opacity:0;color:var(--dim);padding:2px 6px}
 .ri:hover .x{opacity:1}
+.dl{margin-top:10px;padding:10px 12px;border-radius:10px;background:#14161b;border:1px solid var(--line);font-size:13px}
+.dl.err{border-color:var(--bad);color:var(--bad)}
+.dl.ok{border-color:var(--ok);color:#9df0bf}
+.dl .bar{margin:0 0 6px}
+.dl .bar i.spin{width:30%!important;animation:sp 1.1s linear infinite}
+@keyframes sp{from{margin-left:-30%}to{margin-left:100%}}
 .upd{margin:8px 12px;padding:12px;border-radius:12px;background:#ffd25a1f;border:1px solid #ffd25a66;display:grid;gap:6px;font-size:13px}
 .upd span{color:var(--dim)}
 .ver{padding:10px 18px 14px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
@@ -163,6 +169,7 @@ td textarea.dirty{border-color:var(--gold)}
           <label class="chk"><input type="checkbox" id="vChoices">Читать варианты выбора</label>
           <label class="chk"><input type="checkbox" id="vStop" checked>Останавливать при пролистывании</label>
         </div>
+        <div id="vDl" class="dl" hidden><div class="bar"><i id="vDlBar"></i></div><div id="vDlText"></div></div>
         <div id="castBox" hidden>
           <div class="note" style="margin:12px 0 6px"><b>Голоса персонажей.</b> Программа нашла говорящих в игре и назначила им разные голоса — можно поменять любой. <span id="castInfo"></span></div>
           <table><tbody id="castRows"></tbody></table>
@@ -445,13 +452,31 @@ function syncVEng() {
   $('#vVoiceL').textContent = neural ? 'Голос рассказчика (по умолчанию)' : 'Голос';
   if (neural) loadNeural(); else listVoices();
 }
+function dl(state, text, frac) {
+  const box = $('#vDl'); box.hidden = !state; if (!state) return;
+  box.className = 'dl' + (state === 'err' ? ' err' : state === 'ok' ? ' ok' : '');
+  $('#vDlText').textContent = text;
+  const bar = $('#vDlBar'); bar.classList.toggle('spin', state === 'busy' && frac == null);
+  bar.style.width = frac != null ? Math.round(frac * 100) + '%' : (state === 'busy' ? '' : '100%');
+  box.querySelector('.bar').hidden = state === 'err';
+}
+window.onVoiceDl = (msg, frac) => dl('busy', msg, frac);
+const ready_ = new Set();
+async function ensureVoice(v) {
+  if (!v || ready_.has(vEng() + v) || vEng() === 'windows' || vEng() === 'eleven') return true;
+  dl('busy', vEng() === 'piper' ? `Готовлю голос ${v}…` : `Проверяю голос ${v}…`, null);
+  try { const r = await api.tts_prepare(vEng(), v); ready_.add(vEng() + v); dl('ok', `✓ ${r.message}: ${v}`, 1); return true; }
+  catch (er) { dl('err', '✕ ' + (er.message || er), null); return false; }
+}
 async function loadNeural() {
   const e = vEng();
+  dl('busy', 'Загружаю список голосов…', null);
   if (e === 'eleven' && !$('#vKey').value.trim()) { $('#vVoice').innerHTML = '<option value="">Введите ключ ElevenLabs</option>'; return; }
   $('#vVoice').innerHTML = '<option value="">Загружаю голоса…</option>'; $('#vHint').textContent = '';
   try { vlist = await api.tts_voices(e, voiceLang().slice(0, 2), $('#vKey').value.trim()); }
-  catch (er) { vlist = []; $('#vHint').textContent = 'Не удалось загрузить голоса: ' + (er.message || er); }
+  catch (er) { vlist = []; dl('err', '✕ Не удалось загрузить список голосов: ' + (er.message || er) + '. Проверьте интернет и нажмите на синтезатор ещё раз.', null); return; }
   if (vEng() !== e) return;
+  dl(vlist.length ? 'ok' : 'err', vlist.length ? `✓ Голосов доступно: ${vlist.length}` : '✕ Для этого языка нет голосов', 1);
   const opt = vlist.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
   $('#vVoice').innerHTML = opt || '<option value="">Нет голосов для этого языка</option>';
   const saved = await api.tts_cast(game.path).catch(() => null);
@@ -465,6 +490,7 @@ async function loadNeural() {
   });
   $('#castInfo').textContent = saved ? `Реплик: ${saved.total}${saved.dynamic ? `, ещё ${saved.dynamic} с числами из игры прочитает голос Windows` : ''}.` : '';
   renderCast();
+  ensureVoice($('#vVoice').value);
   if (e === 'piper') $('#vHint').textContent = 'Piper скачает выбранные голоса один раз (~60 МБ каждый), дальше работает без интернета.';
   if (e === 'edge') $('#vHint').textContent = 'Нейросетевые голоса Microsoft Edge: бесплатно, интернет нужен только при озвучке. Игра потом звучит без программы.';
 }
@@ -475,10 +501,10 @@ function renderCast() {
   $('#castRows').innerHTML = rows.length ? rows.map(s => `<tr><td class="s">${esc(s.name.includes('#') ? 'Портрет ' + s.name.replace('#', ' №') : s.name)}<br><small style="color:var(--dim)">реплик: ${s.lines}</small></td><td><div style="display:flex;gap:6px"><select data-sp="${esc(s.name)}">${sel(cast[s.name])}</select><button class="btn" data-play="${esc(s.name)}" title="Прослушать">▶</button></div></td></tr>`).join('')
     : '<tr><td class="s">Говорящие не определены — все реплики прочитает голос рассказчика.</td></tr>';
 }
-$('#castRows').addEventListener('change', e => { const s = e.target.closest('select[data-sp]'); if (s) cast[s.dataset.sp] = s.value; saveCast(); });
+$('#castRows').addEventListener('change', e => { const s = e.target.closest('select[data-sp]'); if (s) { cast[s.dataset.sp] = s.value; ensureVoice(s.value); } saveCast(); });
 $('#castRows').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) preview(cast[b.dataset.play], b); });
 function saveCast() { if (game) api.tts_save(game.path, { engine: vEng(), narrator: $('#vVoice').value, cast }); }
-$('#vVoice').addEventListener('change', () => { if (vEng() !== 'windows') saveCast(); });
+$('#vVoice').addEventListener('change', () => { if (vEng() !== 'windows') { saveCast(); ensureVoice($('#vVoice').value); } });
 $('#vEng').addEventListener('change', () => { syncVEng(); saveSettings(); });
 $('#vKey').addEventListener('change', () => { saveSettings(); if (vEng() === 'eleven') loadNeural(); });
 let player = null;
@@ -486,6 +512,7 @@ async function preview(voiceId, btn) {
   if (!voiceId) return;
   const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', ja: 'こんにちは！キャラクターの声はこうなります。', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[voiceLang().slice(0, 2)] || 'Hello!';
   const old = btn.textContent; btn.textContent = '…'; btn.disabled = true;
+  if (!(await ensureVoice(voiceId))) { btn.textContent = old; btn.disabled = false; return; }
   try { const url = await api.tts_preview(vEng(), voiceId, sample, $('#vRate').value, $('#vKey').value.trim()); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
   catch (er) { $('#vHint').textContent = 'Ошибка: ' + (er.message || er); }
   btn.textContent = old; btn.disabled = false;
@@ -495,7 +522,9 @@ $('#vStop').onclick = () => { api.tts_stop(); $('#vStage').textContent = 'Ост
 $('#vGen').onclick = async () => {
   if (!game || !$('#vVoice').value) return;
   saveCast();
-  $('#vRun').hidden = false; $('#vGen').disabled = true; $('#vProg').style.width = '0';
+  $('#vGen').disabled = true;
+  for (const v of new Set([$('#vVoice').value, ...Object.values(cast)])) { if (!(await ensureVoice(v))) { $('#vGen').disabled = false; return; } }
+  $('#vRun').hidden = false; $('#vProg').style.width = '0';
   $('#vStage').textContent = 'Готовлю реплики…';
   try {
     const r = await api.tts_generate(game.path, vEng(), $('#vVoice').value, cast, $('#vRate').value, $('#vKey').value.trim(), vParams());

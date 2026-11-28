@@ -137,6 +137,32 @@ def _http(url, data=None, headers=None, timeout=60):
         return r.read()
 
 
+def download(url, dst: Path, label, progress=None):
+    """Chunked download with progress(msg, frac); atomic rename."""
+    tmp = dst.with_suffix(dst.suffix + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as out:
+            total = int(r.headers.get("Content-Length") or 0)
+            got, last = 0, 0
+            while True:
+                chunk = r.read(1 << 17)
+                if not chunk:
+                    break
+                out.write(chunk)
+                got += len(chunk)
+                if progress and (got - last > (1 << 20) or got == total):
+                    last = got
+                    progress(f"Скачиваю {label}: {got >> 20} из {total >> 20 if total else '?'} МБ", got / total if total else None)
+    except Exception as e:
+        try:
+            tmp.unlink()
+        except Exception:
+            pass
+        raise RuntimeError(f"Не удалось скачать {label}: {e}")
+    os.replace(tmp, dst)
+
+
 def _to_ogg(src: str, dst: Path):
     import soundfile as sf
     data, sr = sf.read(src)
@@ -208,15 +234,16 @@ def _piper_load(voice_id, progress=None):
         onnx = piper_dir() / (voice_id + ".onnx")
         cfg = piper_dir() / (voice_id + ".onnx.json")
         if not onnx.is_file() or not cfg.is_file():
-            files = _piper_index()[voice_id]["files"]
-            for rel in files:
-                if rel.endswith(".onnx") or rel.endswith(".onnx.json"):
-                    dst = onnx if rel.endswith(".onnx") else cfg
-                    if progress:
-                        progress(f"Скачиваю голос Piper {voice_id}…")
-                    tmp = dst.with_suffix(dst.suffix + ".part")
-                    tmp.write_bytes(_http(PIPER_BASE + rel, timeout=300))
-                    os.replace(tmp, dst)
+            idx = _piper_index()
+            if voice_id not in idx:
+                raise RuntimeError(f"Голос Piper {voice_id} не найден в каталоге")
+            for rel in idx[voice_id]["files"]:
+                if rel.endswith(".onnx.json"):
+                    download(PIPER_BASE + rel, cfg, f"настройки голоса {voice_id}", progress)
+                elif rel.endswith(".onnx"):
+                    download(PIPER_BASE + rel, onnx, f"голос {voice_id}", progress)
+            if progress:
+                progress(f"Голос {voice_id} скачан", 1)
         from piper import PiperVoice
         _piper[voice_id] = PiperVoice.load(str(onnx), config_path=str(cfg))
         return _piper[voice_id]
@@ -259,6 +286,22 @@ def eleven_synth(text, voice, rate, out: Path, key):
         _to_ogg(tmp, out)
     finally:
         os.unlink(tmp)
+
+
+def prepare(engine, voice, progress=None):
+    """Download / load a voice ahead of time so the user sees progress and errors."""
+    if engine == "piper":
+        _piper_load(voice, progress)
+        return {"ok": True, "message": "Голос готов"}
+    if engine == "edge":
+        fd, tmp = tempfile.mkstemp(suffix=".ogg")
+        os.close(fd)
+        try:
+            edge_synth("Проверка.", voice, 1.0, Path(tmp))
+        finally:
+            os.unlink(tmp)
+        return {"ok": True, "message": "Голос Edge доступен"}
+    return {"ok": True}
 
 
 def list_voices(engine, lang, key=""):
