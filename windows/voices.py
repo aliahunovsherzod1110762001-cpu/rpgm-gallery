@@ -517,8 +517,10 @@ def synth(engine, voice, text, rate, out: Path, key="", progress=None, pitch=1.0
     y = np.clip(np.concatenate(pieces), -1, 1)
     out = Path(out)
     tmp = out.with_suffix(".tmp.ogg")
-    with _sf_lock:
-        sf.write(str(tmp), y, sr, format="OGG", subtype="VORBIS")
+    # written in small blocks: one big write made libvorbis overflow the thread's stack (crash 0xC00000FD)
+    with _sf_lock, sf.SoundFile(str(tmp), "w", samplerate=sr, channels=1, format="OGG", subtype="VORBIS") as f:
+        for i in range(0, len(y), 4096):
+            f.write(y[i:i + 4096])
     os.replace(tmp, out)
 
 

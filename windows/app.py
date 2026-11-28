@@ -10,6 +10,11 @@ from pathlib import Path
 import core
 
 LOG = core.app_dir() / "crash.log"
+# Audio encoders (libvorbis) and torch need deep stacks; Windows threads get only 1 MB by default.
+try:
+    threading.stack_size(64 * 1024 * 1024)
+except Exception:
+    pass
 
 
 def open_log_console(title="Журнал ошибок", header="", live=False):
@@ -37,10 +42,21 @@ def _supervise():
     except Exception:
         pass
     env = dict(os.environ, LOPRO_CHILD="1")
-    try:
-        code = subprocess.Popen([sys.executable] + sys.argv[1:], env=env).wait()
-    except Exception:
-        return  # couldn't start a child: just run normally
+    for attempt in range(2):
+        t0 = time.time()
+        try:
+            code = subprocess.Popen([sys.executable] + sys.argv[1:], env=env).wait()
+        except Exception:
+            return  # couldn't start a child: just run normally
+        # a failed start (e.g. the window's .NET part didn't load) is retried once, silently
+        if code in (0, None) or flag.exists() or time.time() - t0 > 20 or attempt:
+            break
+        try:
+            with open(LOG, "a", encoding="utf-8") as f:
+                f.write(f"\n.... запуск не удался (код {code}), пробую ещё раз\n")
+        except Exception:
+            pass
+        time.sleep(1.5)
     if code not in (0, None) and not flag.exists():
         try:
             with open(LOG, "a", encoding="utf-8") as f:
@@ -413,6 +429,12 @@ def selftest(out_file):
     t1 = _t.time()
     run("silero synth", lambda: (dur(voices.preview("silero", sp, "Привет! Это проверка озвучки. Замок на двери, а мы в замке.", 1.0, "", 1.0, {})), f"{_t.time() - t1:.1f}s"))
     run("silero log", lambda: (silero.home() / "worker.log").read_text("utf-8", "replace")[-800:])
+    def long_in_thread():
+        from concurrent.futures import ThreadPoolExecutor
+        txt = " ".join(["Это длинная реплика для проверки записи звука в фоновом потоке."] * 12)
+        with ThreadPoolExecutor(1) as ex:
+            return ex.submit(lambda: dur(voices.preview("silero", sp, txt, 1.0, "", 1.1, {"sent": 200}))).result()
+    run("silero long text in a worker thread", long_in_thread)
     run("silero pitch", lambda: dur(voices.preview("silero", sp, "Привет!\nКак дела?", 1.2, "", 1.15, {"line": 600})))
     Path(out_file).write_text("\n".join(lines), "utf-8")
 
