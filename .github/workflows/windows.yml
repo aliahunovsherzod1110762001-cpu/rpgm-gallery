@@ -62,6 +62,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: win-v1.${{ github.run_number }}
+          make_latest: false
           name: RPGM Translator для Windows 1.${{ github.run_number }}
           body: |
             Переводчик игр RPG Maker MV / MZ для Windows. Скачайте RPGM-Translator.exe и запустите — установка не нужна.
