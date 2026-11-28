@@ -110,12 +110,21 @@ td textarea.dirty{border-color:var(--gold)}
           <label class="eng"><input type="radio" name="eng" value="deepl"><div><b>DeepL</b><span>Лучшее качество. Нужен ключ API (бесплатно 500 000 символов/мес).</span></div></label>
         </div>
         <label class="f" id="keyBox" hidden style="margin-top:10px">Ключ DeepL API<input type="password" id="key" placeholder="xxxxxxxx-xxxx-…:fx"></label>
-        <div class="chks">
+        <div class="engs" style="margin-top:14px">
+          <label class="eng"><input type="radio" name="mode" value="live" checked><div><b>⚡ Живой перевод — как MTool</b><span>Игра запускается сразу, текст переводится в момент появления. Остальное переводится в фоне, пока вы играете. Держите программу открытой.</span></div></label>
+          <label class="eng"><input type="radio" name="mode" value="full"><div><b>📄 Полный перевод заранее</b><span>Перевод записывается в файлы игры: потом игра работает переведённой без программы и на телефоне. Можно править в редакторе.</span></div></label>
+        </div>
+        <div class="chks" id="fullOpts">
           <label class="chk"><input type="checkbox" id="oDialog" checked>Диалоги и выборы</label>
           <label class="chk"><input type="checkbox" id="oDb" checked>Предметы, навыки, герои</label>
           <label class="chk"><input type="checkbox" id="oSys" checked>Меню и термины</label>
         </div>
-        <div class="btns">
+        <div class="btns" id="liveBtns">
+          <button class="btn main" id="livePlay">▶ Играть с живым переводом</button>
+          <button class="btn" id="liveOff" hidden>Выключить живой перевод</button>
+        </div>
+        <div class="note" id="liveStats" hidden></div>
+        <div class="btns" id="fullBtns" hidden>
           <button class="btn main" id="goPlay">▶ Перевести и играть</button>
           <button class="btn" id="go">Только перевести</button>
           <button class="btn" id="play">Играть</button>
@@ -157,6 +166,11 @@ td textarea.dirty{border-color:var(--gold)}
         </div>
         <div id="vRun" hidden><div class="bar"><i id="vProg"></i></div><div class="note" id="vStage"></div><button class="btn" id="vStop">Остановить</button></div>
         <div class="note" id="vHint"></div>
+      </div>
+      <div class="card" id="cheatCard">
+        <div class="head"><h2 style="margin:0;font-size:17px;flex:1">🛠 Чит-панель в игре</h2><span class="tag" id="cState">выключена</span></div>
+        <div class="note" style="margin-top:4px">В игре клавиша <b>F8</b> открывает панель: HP/MP/уровень героев, бессмертие, предметы и деньги, победа в бою, скорость и проход сквозь стены, сохранение в любом месте, переключатели и переменные.</div>
+        <div class="btns"><button class="btn main" id="cInstall">Включить чит-панель</button><button class="btn del" id="cRemove" hidden>Убрать чит-панель</button></div>
       </div>
       <div class="card" id="run" hidden>
         <div id="stage"></div>
@@ -229,7 +243,7 @@ async function openGame(p) {
   const raw = await api.read_data(g.path); files = {};
   for (const k in raw) { try { files[k] = JSON.parse(raw[k]); } catch (e) {} }
   const lang = detectLang(files); $('#src').value = lang;
-  refreshVoice(); syncVEng();
+  refreshVoice(); syncVEng(); refreshCheats(); refreshLive();
   $('#gLang').textContent = 'язык: ' + $('#src').selectedOptions[0].textContent.toLowerCase();
   showTab('tr');
 }
@@ -355,6 +369,60 @@ $('#vInstall').onclick = async () => {
   catch (e) { $('#vHint').textContent = 'Ошибка: ' + (e.message || e); }
 };
 $('#vRemove').onclick = async () => { await api.remove_voice(game.path); await api.tts_remove_files(game.path); refreshVoice(); };
+
+/* ---------- live translation ---------- */
+function mode() { return document.querySelector('input[name=mode]:checked').value; }
+function syncMode() {
+  const live = mode() === 'live';
+  $('#liveBtns').hidden = !live; $('#fullBtns').hidden = live; $('#fullOpts').hidden = live;
+  if (api) api.set_settings({ mode: mode() });
+}
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', syncMode));
+let statTimer = 0;
+async function refreshLive() {
+  if (!game) return;
+  const st = await api.live_state(game.path);
+  $('#liveOff').hidden = !st.installed;
+}
+function pollStats() {
+  clearInterval(statTimer);
+  statTimer = setInterval(async () => {
+    if (!game) return;
+    const s = await api.live_stats(game.path);
+    if (!s.running) return;
+    $('#liveStats').hidden = false;
+    const left = Math.max(0, (s.total || 0) - (s.known || 0));
+    $('#liveStats').textContent = `Живой перевод работает. Переведено фраз: ${s.known}${s.total ? ` из ${s.total}` : ''}${left ? ` — в фоне переводится остальное (${left})` : ' — вся игра переведена, дальше мгновенно'}. Показано в игре: ${s.live}.` + (s.error ? ` Последняя ошибка: ${s.error}` : '');
+  }, 2000);
+}
+$('#livePlay').onclick = async () => {
+  if (!game || !files) return;
+  const src = $('#src').value, tgt = $('#tgt').value, engine = eng(), key = $('#key').value.trim();
+  if (src === tgt) { $('#liveStats').hidden = false; $('#liveStats').textContent = 'Язык игры и язык перевода совпадают.'; return; }
+  if (engine === 'deepl' && !key) { $('#keyBox').hidden = false; $('#key').focus(); return; }
+  if (!game.exe) { $('#liveStats').hidden = false; $('#liveStats').textContent = 'Game.exe не найден — живой перевод включён, запустите игру вручную.'; }
+  const segs = TR.collect(files, { src, dialog: true, database: true, system: true });
+  $('#livePlay').disabled = true;
+  try {
+    await api.live_play(game.path, { src, tgt, engine, key }, segs, game.exe);
+    if (game.hasBackup) { game.hasBackup = false; $('#gState').textContent = 'оригинал + живой перевод'; $('#gState').className = 'tag ok'; }
+    $('#liveStats').hidden = false; $('#liveStats').textContent = 'Игра запускается… Перевод появится сразу, как только пойдёт текст.';
+    pollStats(); refreshLive();
+  } catch (e) { $('#liveStats').hidden = false; $('#liveStats').textContent = 'Ошибка: ' + (e.message || e); }
+  $('#livePlay').disabled = false;
+};
+$('#liveOff').onclick = async () => { await api.live_off(game.path); clearInterval(statTimer); $('#liveStats').hidden = true; refreshLive(); };
+
+/* ---------- cheats ---------- */
+async function refreshCheats() {
+  if (!game) return;
+  const st = await api.cheats_state(game.path);
+  $('#cInstall').disabled = !st.ok; $('#cRemove').hidden = !st.installed; $('#cInstall').hidden = !!st.installed;
+  $('#cState').textContent = !st.ok ? 'недоступна' : st.installed ? 'включена — F8 в игре' : 'выключена';
+  $('#cState').className = 'tag' + (st.installed ? ' ok' : '');
+}
+$('#cInstall').onclick = async () => { try { await api.install_cheats(game.path); } catch (e) { $('#cState').textContent = 'ошибка: ' + (e.message || e); } refreshCheats(); };
+$('#cRemove').onclick = async () => { await api.remove_cheats(game.path); refreshCheats(); };
 
 /* ---------- neural voices ---------- */
 let vlist = [], cast = {}, castSpeakers = [];
@@ -484,6 +552,8 @@ ready(async () => {
   if (st.eng) { const r = document.querySelector(`input[name=eng][value=${st.eng}]`); if (r) r.checked = true; }
   if (st.key) $('#key').value = st.key;
   if (st.vEng) $('#vEng').value = st.vEng;
+  if (st.mode) { const r = document.querySelector(`input[name=mode][value=${st.mode}]`); if (r) r.checked = true; }
+  syncMode();
   if (st.vKey) $('#vKey').value = st.vKey;
   syncEng(); loadRecent();
 });

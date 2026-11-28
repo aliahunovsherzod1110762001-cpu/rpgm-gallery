@@ -7,6 +7,7 @@ from pathlib import Path
 
 import core
 import engines
+import live
 import voices
 
 try:
@@ -81,6 +82,44 @@ class Api:
 
     def remove_voice(self, path):
         return core.remove_voice(path)
+
+    # ---- live translation (MTool-style) ----
+    def live_play(self, path, cfg, segments, exe):
+        if (Path(path) / core.BACKUP).is_dir():
+            core.restore(path)  # live mode reads the original text
+        port = live.SERVER.port or live.SERVER.start()
+        live.SERVER.register(path, cfg["src"], cfg["tgt"], cfg["engine"], cfg.get("key", ""))
+        src = (HERE / "ui" / "translate-core.js").read_text("utf-8") + "\n" + (HERE / "ui" / "RPGM_LiveTr.js").read_text("utf-8")
+        core.install_plugin(path, "RPGM_LiveTr", src, {"port": port, "game": path, "src": cfg["src"]},
+                            "Живой перевод (RPGM Translator). Нужна открытая программа.")
+        live.SERVER.background(path, segments or [])
+        if exe:
+            self.launch(exe)
+        return {"ok": True, "port": port}
+
+    def live_stats(self, path):
+        return live.SERVER.stats(path)
+
+    def live_state(self, path):
+        return core.plugin_state(path, "RPGM_LiveTr")
+
+    def live_off(self, path):
+        g = live.SERVER.games.get(path)
+        if g:
+            g.stop = True
+            g.save(force=True)
+        return core.remove_plugin(path, "RPGM_LiveTr")
+
+    # ---- cheat panel ----
+    def cheats_state(self, path):
+        return core.plugin_state(path, "RPGM_Cheats")
+
+    def install_cheats(self, path):
+        src = (HERE / "ui" / "RPGM_Cheats.js").read_text("utf-8")
+        return core.install_plugin(path, "RPGM_Cheats", src, {"key": "119"}, "Чит-панель (RPGM Translator). F8 — открыть/закрыть.")
+
+    def remove_cheats(self, path):
+        return core.remove_plugin(path, "RPGM_Cheats")
 
     # ---- neural voices (pre-rendered) ----
     _tts_stop = False
@@ -162,6 +201,10 @@ class Api:
 
 
 def main():
+    try:
+        live.SERVER.start()
+    except Exception:
+        pass
     api = Api()
     win = webview.create_window("RPGM Translator", str(HERE / "ui" / "index.html"), js_api=api,
                                 width=1100, height=760, min_size=(820, 560), background_color="#1a1c22")

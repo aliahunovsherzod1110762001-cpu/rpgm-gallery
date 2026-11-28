@@ -160,38 +160,49 @@ def _write_plugins(web: Path, head: str, plugins: list):
     os.replace(tmp, _plugins_path(web))
 
 
-def voice_state(web_path: str) -> dict:
+def plugin_state(web_path: str, name: str) -> dict:
     web = Path(web_path)
     try:
         _, plugins = _read_plugins(web)
     except Exception as e:
         return {"ok": False, "message": str(e)}
-    entry = next((p for p in plugins if p.get("name") == VOICE), None)
-    return {"ok": True, "installed": bool(entry and entry.get("status") and (web / "js" / "plugins" / (VOICE + ".js")).is_file()),
+    entry = next((p for p in plugins if p.get("name") == name), None)
+    return {"ok": True, "installed": bool(entry and entry.get("status") and (web / "js" / "plugins" / (name + ".js")).is_file()),
             "params": (entry or {}).get("parameters", {})}
 
 
-def install_voice(web_path: str, plugin_source: str, params: dict) -> dict:
+def install_plugin(web_path: str, name: str, source: str, params: dict, description: str) -> dict:
     web = Path(web_path)
     head, plugins = _read_plugins(web)
     backup = web / "js" / PLUGINS_BACKUP
     if not backup.is_file():
         shutil.copy2(_plugins_path(web), backup)
     (web / "js" / "plugins").mkdir(exist_ok=True)
-    (web / "js" / "plugins" / (VOICE + ".js")).write_text(plugin_source, "utf-8")
-    entry = {"name": VOICE, "status": True,
-             "description": "Озвучка сообщений (RPGM Translator). F7 — вкл/выкл.",
+    (web / "js" / "plugins" / (name + ".js")).write_text(source, "utf-8")
+    entry = {"name": name, "status": True, "description": description,
              "parameters": {k: str(v) for k, v in (params or {}).items()}}
-    plugins = [p for p in plugins if p.get("name") != VOICE] + [entry]  # last: wraps other message plugins
+    plugins = [p for p in plugins if p.get("name") != name] + [entry]  # last: wraps other plugins
     _write_plugins(web, head, plugins)
     return {"ok": True}
 
 
-def remove_voice(web_path: str) -> dict:
+def remove_plugin(web_path: str, name: str) -> dict:
     web = Path(web_path)
     head, plugins = _read_plugins(web)
-    _write_plugins(web, head, [p for p in plugins if p.get("name") != VOICE])
-    f = web / "js" / "plugins" / (VOICE + ".js")
+    _write_plugins(web, head, [p for p in plugins if p.get("name") != name])
+    f = web / "js" / "plugins" / (name + ".js")
     if f.is_file():
         f.unlink()
     return {"ok": True}
+
+
+def voice_state(web_path: str) -> dict:
+    return plugin_state(web_path, VOICE)
+
+
+def install_voice(web_path: str, plugin_source: str, params: dict) -> dict:
+    return install_plugin(web_path, VOICE, plugin_source, params, "Озвучка сообщений (RPGM Translator). F7 — вкл/выкл.")
+
+
+def remove_voice(web_path: str) -> dict:
+    return remove_plugin(web_path, VOICE)
