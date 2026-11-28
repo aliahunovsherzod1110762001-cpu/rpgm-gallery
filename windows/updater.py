@@ -1,4 +1,4 @@
-"""In-app updates from GitHub Releases (win-v* tags, RPGM-Translator-Setup.exe)."""
+"""In-app updates from GitHub Releases (win-v* tags, LoPro-RPGM-Translator-Setup.exe)."""
 import json
 import os
 import subprocess
@@ -8,7 +8,8 @@ import urllib.request
 from pathlib import Path
 
 REPO = "aliahunovsherzod1110762001-cpu/rpgm-gallery"
-ASSET = "RPGM-Translator-Setup.exe"
+ASSET = "LoPro-RPGM-Translator-Setup.exe"
+OLD_ASSETS = ("RPGM-Translator-Setup.exe",)
 UA = "RPGM-Translator-updater"
 
 
@@ -34,7 +35,8 @@ def check(here: Path) -> dict:
         tag = x.get("tag_name", "")
         if not tag.startswith("win-v") or x.get("draft") or x.get("prerelease"):
             continue
-        asset = next((a for a in x.get("assets", []) if a.get("name") == ASSET), None)
+        assets = x.get("assets", [])
+        asset = next((a for a in assets if a.get("name") == ASSET), None) or next((a for a in assets if a.get("name") in OLD_ASSETS), None)
         if not asset:
             continue
         ver = tag[len("win-v"):]

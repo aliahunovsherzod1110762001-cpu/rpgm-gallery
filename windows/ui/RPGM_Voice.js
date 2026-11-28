@@ -1,11 +1,11 @@
 //=============================================================================
 // RPGM_Voice.js — reads message text aloud with the system voices.
-// Added by RPGM Translator. Remove it from the program ("Убрать озвучку").
+// Added by Lo Pro RPGM Translator. Remove it from the program ("Убрать озвучку").
 //=============================================================================
 /*:
- * @plugindesc Озвучка сообщений голосами Windows (RPGM Translator). F7 — вкл/выкл.
+ * @plugindesc Озвучка сообщений голосами Windows (Lo Pro RPGM Translator). F7 — вкл/выкл.
  * @target MZ
- * @author RPGM Translator
+ * @author Lo Pro RPGM Translator
  *
  * @param lang
  * @param voice
@@ -36,7 +36,7 @@
   var on = true;
   try { on = localStorage.getItem('RPGM_Voice_off') !== '1'; } catch (e) {}
 
-  // Pre-rendered voice files (audio/voice/<fnv>.ogg) made by RPGM Translator.
+  // Pre-rendered voice files (audio/voice/<fnv>.ogg) made by Lo Pro RPGM Translator.
   function fnv(s) {
     var h = 0x811c9dc5;
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }

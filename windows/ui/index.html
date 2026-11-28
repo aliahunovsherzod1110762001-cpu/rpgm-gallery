@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RPGM Translator</title>
+<title>Lo Pro RPGM Translator</title>
 <style>
 :root{--bg:#1a1c22;--side:#15171c;--card:#242731;--line:#353948;--ink:#eef0f6;--dim:#9aa1b5;--gold:#ffd25a;--ok:#5bd18b;--bad:#ff8a8a}
 *{box-sizing:border-box;min-width:0}
@@ -80,12 +80,12 @@ td textarea.dirty{border-color:var(--gold)}
 </head>
 <body>
 <aside>
-  <div class="brand">RPGM <span>Translator</span></div>
+  <div class="brand">Lo Pro <span>RPGM Translator</span></div>
   <button class="btn main open" id="openBtn">＋ Открыть игру</button>
   <div class="rec-h">Недавние игры</div>
   <div id="recent"></div>
   <div id="upd" class="upd" hidden><b>Доступна версия <span id="updVer"></span></b><span id="updNote">Обновление установится поверх, настройки и переводы сохранятся.</span><button class="btn main" id="updBtn">Обновить</button></div>
-  <div class="ver"><span id="verTxt">RPGM Translator</span> · <a href="#" id="updCheck">проверить обновления</a></div>
+  <div class="ver"><span id="verTxt">Lo Pro RPGM Translator</span> · <a href="#" id="updCheck">проверить обновления</a></div>
 </aside>
 <main>
   <div class="empty" id="empty">
@@ -587,7 +587,7 @@ $('#edSave').onclick = async () => {
 let upd = null;
 async function checkUpdate(manual) {
   const r = await api.check_update();
-  $('#verTxt').textContent = 'RPGM Translator ' + (r.current && r.current !== '0' ? r.current : '');
+  $('#verTxt').textContent = 'Lo Pro RPGM Translator ' + (r.current && r.current !== '0' ? r.current : '');
   if (r.available) { upd = r; $('#upd').hidden = false; $('#updVer').textContent = r.version; }
   else if (manual) $('#updCheck').textContent = r.error ? 'нет связи с GitHub' : 'установлена последняя версия';
 }

@@ -1,11 +1,11 @@
 //=============================================================================
-// RPGM_Cheats.js — in-game cheat panel (F8). Added by RPGM Translator.
+// RPGM_Cheats.js — in-game cheat panel (F8). Added by Lo Pro RPGM Translator.
 // Remove it from the program ("Убрать чит-панель").
 //=============================================================================
 /*:
- * @plugindesc Чит-панель (RPGM Translator). F8 — открыть/закрыть.
+ * @plugindesc Чит-панель (Lo Pro RPGM Translator). F8 — открыть/закрыть.
  * @target MZ
- * @author RPGM Translator
+ * @author Lo Pro RPGM Translator
  *
  * @param key
  */

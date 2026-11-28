@@ -1,4 +1,4 @@
-"""RPGM Translator — Windows app (pywebview + Edge WebView2)."""
+"""Lo Pro RPGM Translator — Windows app (pywebview + Edge WebView2)."""
 import json
 import os
 import subprocess
@@ -121,7 +121,7 @@ class Api:
         live.SERVER.register(path, cfg["src"], cfg["tgt"], cfg["engine"], cfg.get("key", ""))
         src = (HERE / "ui" / "translate-core.js").read_text("utf-8") + "\n" + (HERE / "ui" / "RPGM_LiveTr.js").read_text("utf-8")
         core.install_plugin(path, "RPGM_LiveTr", src, {"port": port, "game": path, "src": cfg["src"]},
-                            "Живой перевод (RPGM Translator). Нужна открытая программа.")
+                            "Живой перевод (Lo Pro RPGM Translator). Нужна открытая программа.")
         live.SERVER.background(path, segments or [])
         if exe:
             self.launch(exe)
@@ -146,7 +146,7 @@ class Api:
 
     def install_cheats(self, path):
         src = (HERE / "ui" / "RPGM_Cheats.js").read_text("utf-8")
-        return core.install_plugin(path, "RPGM_Cheats", src, {"key": "119"}, "Чит-панель (RPGM Translator). F8 — открыть/закрыть.")
+        return core.install_plugin(path, "RPGM_Cheats", src, {"key": "119"}, "Чит-панель (Lo Pro RPGM Translator). F8 — открыть/закрыть.")
 
     def remove_cheats(self, path):
         return core.remove_plugin(path, "RPGM_Cheats")
@@ -269,7 +269,7 @@ def main():
     except Exception:
         pass
     api = Api()
-    win = webview.create_window("RPGM Translator", str(HERE / "ui" / "index.html"), js_api=api,
+    win = webview.create_window("Lo Pro RPGM Translator", str(HERE / "ui" / "index.html"), js_api=api,
                                 width=1100, height=760, min_size=(820, 560), background_color="#1a1c22")
     api.window = win
     webview.start(gui="edgechromium" if sys.platform == "win32" else None, debug=False)

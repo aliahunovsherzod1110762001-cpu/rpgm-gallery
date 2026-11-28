@@ -180,7 +180,7 @@ class Server:
 
             def do_GET(self):
                 if self.path.startswith("/ping"):
-                    return self._send(200, {"ok": True, "app": "RPGM Translator"})
+                    return self._send(200, {"ok": True, "app": "Lo Pro RPGM Translator"})
                 self._send(404, {"error": "not found"})
 
             def do_POST(self):

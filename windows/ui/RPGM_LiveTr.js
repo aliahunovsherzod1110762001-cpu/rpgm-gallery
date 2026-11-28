@@ -1,8 +1,8 @@
 // ---- RPGM_LiveTr: live (MTool-style) translation. Appended after translate-core.js. ----
 /*:
- * @plugindesc Живой перевод (RPGM Translator). Нужна открытая программа RPGM Translator.
+ * @plugindesc Живой перевод (Lo Pro RPGM Translator). Нужна открытая программа Lo Pro RPGM Translator.
  * @target MZ
- * @author RPGM Translator
+ * @author Lo Pro RPGM Translator
  *
  * @param port
  * @param game

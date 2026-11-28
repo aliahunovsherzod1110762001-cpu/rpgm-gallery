@@ -43,13 +43,15 @@ jobs:
       - name: Build exe
         shell: bash
         run: |
-          pyinstaller --noconfirm --onedir --windowed --name RPGM-Translator \
+          pyinstaller --noconfirm --onedir --windowed --name LoPro-RPGM-Translator \
             --icon windows/icon.ico --add-data "windows/ui;ui" --add-data "windows/version.txt;." \
             --paths windows --hidden-import clr \
             --collect-all webview --collect-all ctranslate2 --collect-all sentencepiece \
             --collect-all numpy --collect-all piper --collect-all onnxruntime --collect-all soundfile --collect-all edge_tts --collect-all certifi \
             windows/app.py
           APP_VERSION="1.${{ github.run_number }}" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" installer/rpgm-translator.iss
+          # copy under the old name so versions <= 1.10 still find the update
+          cp dist/LoPro-RPGM-Translator-Setup.exe dist/RPGM-Translator-Setup.exe
           ls -la dist
 
       - name: Self-test the built program
@@ -57,7 +59,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist\RPGM-Translator\RPGM-Translator.exe" -ArgumentList "--selftest","$PWD\frozen-selftest.txt" -PassThru -Wait
+          $p = Start-Process -FilePath "dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe" -ArgumentList "--selftest","$PWD\frozen-selftest.txt" -PassThru -Wait
           Get-Content frozen-selftest.txt -ErrorAction SilentlyContinue
 
       - name: Publish log
@@ -77,8 +79,10 @@ jobs:
         with:
           tag_name: win-v1.${{ github.run_number }}
           make_latest: false
-          name: RPGM Translator для Windows 1.${{ github.run_number }}
+          name: Lo Pro RPGM Translator для Windows 1.${{ github.run_number }}
           body: |
-            Переводчик игр RPG Maker MV / MZ для Windows. Скачайте RPGM-Translator-Setup.exe и установите. Новые версии программа предложит установить сама (кнопка «Обновить»).
+            Переводчик игр RPG Maker MV / MZ для Windows. Скачайте LoPro-RPGM-Translator-Setup.exe и установите. Новые версии программа предложит установить сама (кнопка «Обновить»).
             Переводчики: Google (без ключа), Argos (офлайн), DeepL (ключ). Оригинал игры сохраняется в data_original.
-          files: dist/RPGM-Translator-Setup.exe
+          files: |
+            dist/LoPro-RPGM-Translator-Setup.exe
+            dist/RPGM-Translator-Setup.exe

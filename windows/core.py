@@ -14,7 +14,7 @@ BACKUP = "data_original"
 
 def app_dir() -> Path:
     base = os.environ.get("APPDATA") or str(Path.home() / ".config")
-    d = Path(base) / "RPGM Translator"
+    d = Path(base) / "RPGM Translator"  # data folder kept from the old name
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -201,7 +201,7 @@ def voice_state(web_path: str) -> dict:
 
 
 def install_voice(web_path: str, plugin_source: str, params: dict) -> dict:
-    return install_plugin(web_path, VOICE, plugin_source, params, "Озвучка сообщений (RPGM Translator). F7 — вкл/выкл.")
+    return install_plugin(web_path, VOICE, plugin_source, params, "Озвучка сообщений (Lo Pro RPGM Translator). F7 — вкл/выкл.")
 
 
 def remove_voice(web_path: str) -> dict:

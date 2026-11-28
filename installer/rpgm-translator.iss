@@ -1,23 +1,23 @@
-; RPGM Translator — Inno Setup script (built in GitHub Actions)
+; Lo Pro RPGM Translator — Inno Setup script (built in GitHub Actions)
 #define MyVer GetEnv("APP_VERSION")
 
 [Setup]
 AppId={{C4A1F2E3-7B9D-4E5F-8A6B-1D2C3E4F5A6B}
-AppName=RPGM Translator
+AppName=Lo Pro RPGM Translator
 AppVersion={#MyVer}
-AppVerName=RPGM Translator {#MyVer}
+AppVerName=Lo Pro RPGM Translator {#MyVer}
 AppPublisher=aliahunovsherzod1110762001-cpu
 AppPublisherURL=https://github.com/aliahunovsherzod1110762001-cpu/rpgm-gallery
-DefaultDirName={localappdata}\Programs\RPGM Translator
-DefaultGroupName=RPGM Translator
+DefaultDirName={localappdata}\Programs\Lo Pro RPGM Translator
+DefaultGroupName=Lo Pro RPGM Translator
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=RPGM-Translator-Setup
+OutputBaseFilename=LoPro-RPGM-Translator-Setup
 SetupIconFile=..\windows\icon.ico
-UninstallDisplayIcon={app}\RPGM-Translator.exe
-UninstallDisplayName=RPGM Translator
+UninstallDisplayIcon={app}\LoPro-RPGM-Translator.exe
+UninstallDisplayName=Lo Pro RPGM Translator
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
@@ -35,15 +35,19 @@ Name: "desktopicon"; Description: "Ярлык на рабочем столе"; G
 [InstallDelete]
 ; remove files of the previous version so nothing stale is left behind
 Type: filesandordirs; Name: "{app}\_internal"
+; the program used to be called "RPGM Translator"
+Type: files; Name: "{app}\RPGM-Translator.exe"
+Type: files; Name: "{autoprograms}\RPGM Translator.lnk"
+Type: files; Name: "{autodesktop}\RPGM Translator.lnk"
 
 [Files]
-Source: "..\dist\RPGM-Translator\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\LoPro-RPGM-Translator\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\RPGM Translator"; Filename: "{app}\RPGM-Translator.exe"
-Name: "{autodesktop}\RPGM Translator"; Filename: "{app}\RPGM-Translator.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Lo Pro RPGM Translator"; Filename: "{app}\LoPro-RPGM-Translator.exe"
+Name: "{autodesktop}\Lo Pro RPGM Translator"; Filename: "{app}\LoPro-RPGM-Translator.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\RPGM-Translator.exe"; Description: "Запустить RPGM Translator"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\LoPro-RPGM-Translator.exe"; Description: "Запустить Lo Pro RPGM Translator"; Flags: nowait postinstall skipifsilent
 ; after a silent in-app update, start the new version automatically
-Filename: "{app}\RPGM-Translator.exe"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\LoPro-RPGM-Translator.exe"; Flags: nowait; Check: WizardSilent
