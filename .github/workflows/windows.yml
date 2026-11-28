@@ -61,6 +61,13 @@ jobs:
         run: |
           $p = Start-Process -FilePath "dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe" -ArgumentList "--selftest","$PWD\frozen-selftest.txt" -PassThru -Wait
           Get-Content frozen-selftest.txt -ErrorAction SilentlyContinue
+          $env:LOPRO_TEST_CRASH = "1"
+          $c = Start-Process -FilePath "dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe" -PassThru
+          $null = $c.WaitForExit(90000)
+          Remove-Item Env:LOPRO_TEST_CRASH
+          Start-Sleep -Seconds 3
+          "---- crash test: supervisor exit=$($c.ExitCode) consoles=$((Get-Process powershell -ErrorAction SilentlyContinue | Measure-Object).Count)" | Add-Content frozen-selftest.txt
+          Get-Content "$env:APPDATA\RPGM Translator\crash.log" -Tail 25 -ErrorAction SilentlyContinue | Add-Content frozen-selftest.txt
 
       - name: Publish log
         if: always()

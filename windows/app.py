@@ -441,6 +441,9 @@ def main():
         selftest(sys.argv[sys.argv.index("--selftest") + 1])
         return
     _crash_log()
+    if os.environ.get("LOPRO_TEST_CRASH"):      # CI: checks that a hard crash ends up in the log console
+        import faulthandler
+        faulthandler._sigsegv()
     url = str(HERE / "ui" / "index.html")
     try:
         live.SERVER.ui_dir = HERE / "ui"
