@@ -123,7 +123,7 @@ def _extract(web_path: str) -> dict:
                     elif say and re.search(r"\w", say) and raw not in seen:
                         seen.add(raw)
                         text = f"{name}. {say}" if name else say
-                        lines.append({"key": fnv(raw), "text": text, "speaker": who or ""})
+                        lines.append({"key": fnv(raw), "text": text, "speaker": who or "", "name": name})
                         speakers[who or ""] = speakers.get(who or "", 0) + 1
                 i = j
                 continue
@@ -347,8 +347,7 @@ def piper_raw(text, voice_id, rate, pitch, progress=None):
 
 # Silero (offline, best free Russian)
 def silero_voices(lang):
-    if lang.lower()[:2] != "ru":
-        return []
+    # Silero speaks Russian: always offer its voices (the hint warns when the game language differs)
     sp, real = silero.speakers()
     if any(s.startswith("ru_") for s in sp):
         sp = [s for s in sp if s.startswith("ru_")]
@@ -539,9 +538,25 @@ def voice_dir(web_path) -> Path:
     return Path(web_path).joinpath(*VOICE_DIR)
 
 
-def generate(web_path, engine, narrator, cast, rate, key="", progress=None, should_stop=lambda: False, pitch=1.0, pauses=None):
-    """cast: {speaker: voice_id}. Returns counts. Existing identical files are reused."""
+def generate(web_path, engine, narrator, cast, rate, key="", progress=None, should_stop=lambda: False, pitch=1.0, pauses=None,
+             translated=None):
+    """cast: {speaker: voice_id}. Returns counts. Existing identical files are reused.
+
+    translated: {key of the original message: translated message} for live translation, where the
+    game files stay original — the files keep the original's key (RPGM_LiveTr tells the voice plugin)."""
     info = extract(web_path)
+    if translated:
+        actors = _actors(Path(web_path) / "data")
+        lines = []
+        for ln in info["lines"]:
+            t = translated.get(ln["key"])
+            if t:
+                say = speakable(t, actors)
+                if re.search(r"\w", say):
+                    name = ln.get("name", "")
+                    ln = dict(ln, text=f"{name}. {say}" if name else say)
+            lines.append(ln)
+        info = dict(info, lines=lines)
     out_dir = voice_dir(web_path)
     out_dir.mkdir(parents=True, exist_ok=True)
     meta_f = out_dir / "meta.json"

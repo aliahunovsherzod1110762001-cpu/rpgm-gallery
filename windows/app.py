@@ -321,8 +321,11 @@ class Api:
         pp = params or {}
         pauses = {"line": int(float(pp.get("linePause") or 0)), "sent": int(float(pp.get("sentPause") or 0))}
         log(f"озвучка: {engine}, голос {narrator}, скорость {rate}, тон {pp.get('pitch')}, паузы {pauses}, игра {path}")
+        tmap = live.SERVER.voicemaps.pop(path, None)
+        if tmap:
+            log(f"озвучка по живому переводу: переведённых реплик {len(tmap)}")
         r = voices.generate(path, engine, narrator, cast or {}, float(rate), key, progress, lambda: Api._tts_stop,
-                            float(pp.get("pitch") or 1), pauses)
+                            float(pp.get("pitch") or 1), pauses, tmap)
         log(f"озвучка готова: {r.get('ready')} из {r.get('lines')}, пропущено {r.get('failed')}" + (f", прервано: {r['fatal']}" if r.get("fatal") else "")
             + ("".join("\n   - " + e for e in r.get("errors") or [])))
         params = dict(params or {})

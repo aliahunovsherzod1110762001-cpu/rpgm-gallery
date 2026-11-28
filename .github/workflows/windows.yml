@@ -61,13 +61,27 @@ jobs:
         run: |
           $p = Start-Process -FilePath "dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe" -ArgumentList "--selftest","$PWD\frozen-selftest.txt" -PassThru -Wait
           Get-Content frozen-selftest.txt -ErrorAction SilentlyContinue
+
+      - name: Crash console test
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
           $env:LOPRO_TEST_CRASH = "1"
+          Write-Host "starting"
           $c = Start-Process -FilePath "dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe" -PassThru
-          $null = $c.WaitForExit(90000)
-          Remove-Item Env:LOPRO_TEST_CRASH
+          Write-Host "pid $($c.Id)"
+          $ok = $c.WaitForExit(90000)
+          Write-Host "exited=$ok code=$($c.ExitCode)"
           Start-Sleep -Seconds 3
-          "---- crash test: supervisor exit=$($c.ExitCode) consoles=$((Get-Process powershell -ErrorAction SilentlyContinue | Measure-Object).Count)" | Add-Content frozen-selftest.txt
-          Get-Content "$env:APPDATA\RPGM Translator\crash.log" -Tail 25 -ErrorAction SilentlyContinue | Add-Content frozen-selftest.txt
+          $n = (Get-Process powershell -ErrorAction SilentlyContinue | Measure-Object).Count
+          $t = "---- crash test: exited=$ok supervisor code=$($c.ExitCode) powershell windows=$n"
+          Write-Host $t
+          $t | Out-File -Append -Encoding utf8 crash-test.txt
+          Get-Content "$env:APPDATA\RPGM Translator\crash.log" -Tail 25 -ErrorAction SilentlyContinue | Out-File -Append -Encoding utf8 crash-test.txt
+          Get-Content crash-test.txt
+          Get-Process powershell -ErrorAction SilentlyContinue | Stop-Process -Force
 
       - name: Publish log
         if: always()
@@ -75,6 +89,7 @@ jobs:
         run: |
           mkdir -p /tmp/wlogs && cp selftest.log /tmp/wlogs/ 2>/dev/null || true
           cp frozen-selftest.txt /tmp/wlogs/ 2>/dev/null || true
+          cp crash-test.txt /tmp/wlogs/ 2>/dev/null || true
           ls -la dist > /tmp/wlogs/dist.txt 2>&1 || true
           echo "run ${{ github.run_number }} selftest=${{ steps.selftest.outcome }}" > /tmp/wlogs/status.txt
           cd /tmp/wlogs && git init -q -b ci-logs-win && git add -A

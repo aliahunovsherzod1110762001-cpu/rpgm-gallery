@@ -87,6 +87,7 @@ class Server:
         self.token = secrets.token_hex(16)
         self.allowed = set()
         self.ui_dir = None
+        self.voicemaps = {}
         self.workers = {}
 
     def start(self):
@@ -240,6 +241,14 @@ class Server:
                 self._send(404, {"error": "not found"})
 
             def do_POST(self):
+                if self.path.startswith("/app/voicemap"):
+                    p, q, game = self._app_req()
+                    if p is None:
+                        return self._send(403, {"error": "forbidden"})
+                    n = int(self.headers.get("Content-Length") or 0)
+                    m = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+                    server.voicemaps[game] = m if isinstance(m, dict) and m else None
+                    return self._send(200, {"ok": True, "n": len(m or {})})
                 if self.path.startswith("/app/write"):
                     p, q, game = self._app_req()
                     if p is None:

@@ -104,7 +104,7 @@
   var _clear = Game_Message.prototype.clear;
   Game_Message.prototype.clear = function () {
     _clear.apply(this, arguments);
-    this._rtState = 0; this._rtSince = 0;
+    this._rtState = 0; this._rtSince = 0; this._rpgmOrigText = undefined;
   };
 
   /** 0 = not asked, 1 = waiting, 2 = ready (translated or given up). */
@@ -128,6 +128,7 @@
   function apply() {
     var m = $gameMessage;
     if (m._texts && m._texts.length) {
+      if (m._rpgmOrigText === undefined) m._rpgmOrigText = m._texts.join('\n');   // the voice-over files are named by the original text
       var joined = joinLines(m._texts), t = tr(joined);
       if (t !== joined) {
         if (/<WordWrap>/i.test(joined)) m._texts = [t];

@@ -163,7 +163,13 @@
   function speakMessage(self, raw) {
     try {
       if (!on) return;
-      if (cfg.files) { var k = fnv(raw); if (have[k]) { playFile(k); return; } if (!cfg.fallback) { stopAll(); return; } }
+      if (cfg.files) {
+        // live translation keeps the original text for us: files are named by it
+        var orig = $gameMessage._rpgmOrigText, k = fnv(raw);
+        if (!have[k] && typeof orig === 'string') k = fnv(orig);
+        if (have[k]) { playFile(k); return; }
+        if (!cfg.fallback) { stopAll(); return; }
+      }
       var s = clean(self, raw);
       var name = $gameMessage.speakerName ? clean(self, $gameMessage.speakerName()) : '';
       var face = $gameMessage.faceName ? $gameMessage.faceName() + '#' + $gameMessage.faceIndex() : '';

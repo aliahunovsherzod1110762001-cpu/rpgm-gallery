@@ -392,7 +392,8 @@ function listVoices() {
     : same < 2 ? 'Установлен один голос этого языка — персонажи будут различаться высотой голоса. Больше голосов: Параметры → Время и язык → Речь.' : `Голосов этого языка: ${same} — персонажам достанутся разные.`;
 }
 if (synth) { listVoices(); synth.onvoiceschanged = listVoices; }
-$('#tgt').addEventListener('change', listVoices);
+$('#tgt').addEventListener('change', () => { listVoices(); if (game && vEng() !== 'windows') loadNeural(); });
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { if (game && vEng() !== 'windows') loadNeural(); }));
 $('#vRate').oninput = () => $('#vRateT').textContent = (+$('#vRate').value).toFixed(1);
 $('#vVol').oninput = () => $('#vVolT').textContent = Math.round($('#vVol').value * 100) + '%';
 $('#vPitch').oninput = () => $('#vPitchT').textContent = (+$('#vPitch').value).toFixed(2);
@@ -499,7 +500,56 @@ $('#cRemove').onclick = async () => { await api.remove_cheats(game.path); refres
 /* ---------- neural voices ---------- */
 let vlist = [], cast = {}, castSpeakers = [];
 const vEng = () => $('#vEng').value;
-function voiceLang() { return (game && game.hasBackup ? $('#tgt').value : $('#src').value) || 'ru'; }
+/* Voice in the language the player hears: translated game, or live translation (the game files stay original). */
+function voiceLang() { return (game && (game.hasBackup || mode() === 'live') ? $('#tgt').value : $('#src').value) || 'ru'; }
+const liveVoice = () => game && !game.hasBackup && mode() === 'live' && $('#src').value !== $('#tgt').value;
+function fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+function cmdLists(name, d) {
+  const out = [], n = name.toLowerCase();
+  if (/map\d+\.json$/.test(n)) (d.events || []).forEach(ev => ev && (ev.pages || []).forEach(pg => out.push(pg.list || [])));
+  else if (n.endsWith('commonevents.json')) (d || []).forEach(x => x && out.push(x.list || []));
+  else if (n.endsWith('troops.json')) (d || []).forEach(x => x && (x.pages || []).forEach(pg => out.push(pg.list || [])));
+  return out;
+}
+function msgBlocks(list) {
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    if (!list[i] || list[i].code !== 101) continue;
+    const t = []; let j = i + 1;
+    while (j < list.length && list[j] && list[j].code === 401) { t.push(String(list[j].parameters[0])); j++; }
+    out.push(t.join('\n')); i = j - 1;
+  }
+  return out;
+}
+/** Live mode: translate every dialogue (memory first, same as the game will) → {key of the original text: translated text}. */
+async function liveVoiceMap(say) {
+  const o = { src: $('#src').value, dialog: true, database: false, system: false }, src = o.src, tgt = $('#tgt').value, engine = eng(), key = $('#key').value.trim();
+  await loadMem();
+  const size = { deepl: 40, argos: 24, bing: 40, yandex: 20, mymemory: 4 }[engine] || 16;
+  const pass = async (list, label) => {
+    for (let i = 0; i < list.length && !vStopReq; i += size) {
+      const batch = list.slice(i, i + size);
+      const res = await api.translate(batch, src, tgt, engine, key);
+      batch.forEach((s, k) => { if (typeof res[k] === 'string' && res[k].trim()) mem[s] = res[k]; });
+      say(`${label}: ${Math.min(i + size, list.length)} из ${list.length}`, (i + size) / list.length);
+      if (i % 400 === 0) await api.save_memory(game.path, memKey, JSON.stringify(mem));
+    }
+  };
+  const todo = TR.collect(files, o).filter(s => typeof mem[s] !== 'string');
+  if (todo.length) await pass(todo, 'Сначала перевожу реплики для озвучки');
+  const need = vStopReq ? [] : TR.need(files, o, mem);
+  if (need.length) await pass(need, 'Уточняю фразы с кодами');
+  await api.save_memory(game.path, memKey, JSON.stringify(mem));
+  const { out } = TR.apply(files, o, mem), map = {};
+  for (const name in out) {
+    let nd; try { nd = JSON.parse(out[name]); } catch (e) { continue; }
+    const a = cmdLists(name, files[name]), b = cmdLists(name, nd);
+    if (a.length !== b.length) continue;
+    a.forEach((la, i) => { const x = msgBlocks(la), y = msgBlocks(b[i]); if (x.length === y.length) x.forEach((raw, k) => { if (y[k] !== raw) map[fnv(raw)] = y[k]; }); });
+  }
+  return map;
+}
+let vStopReq = false;
 function syncVEng() {
   const e = vEng(), neural = e !== 'windows';
   $('#vKeyBox').hidden = e !== 'eleven';
@@ -553,7 +603,7 @@ async function loadNeural() {
   renderCast();
   ensureVoice($('#vVoice').value);
   if (e === 'piper') $('#vHint').textContent = 'Piper скачает выбранные голоса один раз (~60 МБ каждый), дальше работает без интернета.';
-  if (e === 'silero') $('#vHint').textContent = vlist.length ? 'Silero — самые естественные бесплатные русские голоса с правильными ударениями. Один раз скачается ~300 МБ, дальше работает без интернета.' : 'Silero озвучивает только русский язык. Выберите язык перевода «русский» или другой синтезатор.';
+  if (e === 'silero') $('#vHint').textContent = voiceLang().slice(0, 2) === 'ru' ? 'Silero — самые естественные бесплатные русские голоса с правильными ударениями. Один раз скачается ~300 МБ, дальше работает без интернета.' : 'Silero озвучивает только русский язык. Выберите язык перевода «русский» или другой синтезатор.';
   if (e === 'google') $('#vHint').textContent = 'Голос Google Переводчика: бесплатно, без ключа, один голос на язык. При очень большом числе реплик Google может ненадолго ограничить запросы — программа подождёт и продолжит.';
   if (e === 'edge') $('#vHint').textContent = 'Нейросетевые голоса Microsoft Edge: бесплатно, интернет нужен только при озвучке. Игра потом звучит без программы.';
 }
@@ -581,15 +631,23 @@ async function preview(voiceId, btn) {
   btn.textContent = old; btn.disabled = false;
 }
 window.onVoiceProgress = (msg, frac) => { $('#vStage').textContent = msg; if (frac != null) $('#vProg').style.width = Math.round(frac * 100) + '%'; };
-$('#vHalt').onclick = () => { api.tts_stop(); $('#vStage').textContent = 'Останавливаю… готовые файлы сохранятся.'; };
+$('#vHalt').onclick = () => { vStopReq = true; api.tts_stop(); $('#vStage').textContent = 'Останавливаю… готовые файлы сохранятся.'; };
 $('#vGen').onclick = async () => {
   if (!game || !$('#vVoice').value) return;
   saveCast();
   $('#vGen').disabled = true;
   for (const v of new Set([$('#vVoice').value, ...Object.values(cast)])) { if (!(await ensureVoice(v))) { $('#vGen').disabled = false; return; } }
   $('#vRun').hidden = false; $('#vProg').style.width = '0';
-  $('#vStage').textContent = 'Готовлю реплики…';
+  $('#vStage').textContent = 'Готовлю реплики…'; vStopReq = false;
   try {
+    if (liveVoice()) {
+      const map = await liveVoiceMap((m, f) => window.onVoiceProgress(m, f));
+      const url = await srvUrl('/app/voicemap', game.path);
+      const ok = url && (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(map) }).catch(() => null));
+      if (!ok || !ok.ok) throw new Error('не удалось передать перевод реплик');
+    } else if (srv && srv.port) {
+      const url = await srvUrl('/app/voicemap', game.path); await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' }).catch(() => null);
+    }
     const r = await api.tts_generate(game.path, vEng(), $('#vVoice').value, cast, $('#vRate').value, $('#vKey').value.trim(), vParams());
     $('#vHint').textContent = `${r.fatal ? 'Прервано' : r.stopped ? 'Остановлено' : 'Готово'}: озвучено реплик ${r.ready} из ${r.lines} (новых ${r.made}, уже было ${r.reused}).`
       + (r.failed ? ` Не удалось озвучить ${r.failed} — их прочитает голос Windows; нажмите «Озвучить игру» ещё раз, чтобы попробовать снова.` : '')
