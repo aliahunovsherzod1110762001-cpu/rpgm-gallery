@@ -27,7 +27,7 @@ jobs:
       - name: Install
         shell: bash
         run: |
-          python -m pip install -q -r windows/requirements.txt pyinstaller==6.11.1
+          python -m pip install -q -r windows/requirements.txt pyinstaller==6.16.0 pyinstaller-hooks-contrib
           cp app/src/main/assets/translate-core.js windows/ui/
           echo "1.${{ github.run_number }}" > windows/version.txt
           choco install innosetup -y --no-progress > /dev/null
@@ -47,7 +47,7 @@ jobs:
             --icon windows/icon.ico --add-data "windows/ui;ui" --add-data "windows/version.txt;." \
             --paths windows --hidden-import clr \
             --collect-all webview --collect-all ctranslate2 --collect-all sentencepiece \
-            --collect-all piper --collect-all onnxruntime --collect-all soundfile --collect-all edge_tts --collect-all certifi \
+            --collect-all numpy --collect-all piper --collect-all onnxruntime --collect-all soundfile --collect-all edge_tts --collect-all certifi \
             windows/app.py
           APP_VERSION="1.${{ github.run_number }}" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" installer/rpgm-translator.iss
           ls -la dist
