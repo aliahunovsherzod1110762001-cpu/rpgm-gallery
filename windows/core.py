@@ -1,0 +1,131 @@
+"""RPGM Translator for Windows: game folder handling.
+
+The translation logic itself lives in ui/translate-core.js (shared with the Android app).
+This module finds the game, keeps an untouched backup of data/ and writes translated files.
+"""
+import hashlib
+import json
+import os
+import shutil
+from pathlib import Path
+
+BACKUP = "data_original"
+
+
+def app_dir() -> Path:
+    base = os.environ.get("APPDATA") or str(Path.home() / ".config")
+    d = Path(base) / "RPGM Translator"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def find_game(folder: str) -> dict:
+    """Locate an RPG Maker game inside folder (searches a few levels down)."""
+    root = Path(folder)
+    if not root.is_dir():
+        raise ValueError("Папка не найдена")
+    best = None
+    for dirpath, dirnames, filenames in os.walk(root):
+        depth = len(Path(dirpath).relative_to(root).parts)
+        if depth > 4:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames if d.lower() not in ("node_modules", "img", "audio", "movies", "fonts", "effects", BACKUP)]
+        low = {f.lower() for f in filenames}
+        p = Path(dirpath)
+        if p.name.lower() == "js" and ("rmmz_core.js" in low or "rpg_core.js" in low):
+            web = p.parent
+            engine = "MZ" if "rmmz_core.js" in low else "MV"
+            if (web / "data").is_dir() and (best is None or len(web.parts) < len(best[0].parts)):
+                best = (web, engine)
+        if any(f.endswith((".rgss3a", ".rgss2a", ".rgssad")) for f in low) and best is None:
+            ext = next(f for f in low if f.endswith((".rgss3a", ".rgss2a", ".rgssad")))
+            eng = {"rgss3a": "VX Ace", "rgss2a": "VX", "rgssad": "XP"}[ext.rsplit(".", 1)[1]]
+            return {"ok": False, "engine": eng, "path": str(p),
+                    "message": f"Это игра RPG Maker {eng}. Переводчик пока работает с играми MV и MZ."}
+    if best is None:
+        return {"ok": False, "engine": "?", "path": str(root),
+                "message": "В этой папке не найдена игра RPG Maker MV или MZ (нужны папки js и data)."}
+    web, engine = best
+    title = ""
+    try:
+        title = json.loads((web / "data" / "System.json").read_text("utf-8-sig")).get("gameTitle", "")
+    except Exception:
+        pass
+    exe = None
+    for cand in [web.parent / "Game.exe", web / "Game.exe", web.parent / "nw.exe", web / "nw.exe"]:
+        if cand.is_file():
+            exe = str(cand)
+            break
+    return {"ok": True, "engine": engine, "path": str(web), "title": title or web.parent.name if web.name.lower() == "www" else (title or web.name),
+            "hasBackup": (web / BACKUP).is_dir(), "exe": exe}
+
+
+def _src_dir(web: Path) -> Path:
+    """Originals: the backup if it exists (so re-translation never starts from translated text)."""
+    b = web / BACKUP
+    return b if b.is_dir() else web / "data"
+
+
+def read_data(web_path: str) -> dict:
+    web = Path(web_path)
+    src = _src_dir(web)
+    out = {}
+    for f in sorted(src.iterdir()):
+        if f.is_file() and f.suffix.lower() == ".json":
+            out["data/" + f.name] = f.read_text("utf-8-sig")
+    return out
+
+
+def write_translation(web_path: str, files: dict) -> dict:
+    """files: {"data/Map001.json": text}. Makes the backup once, then writes."""
+    web = Path(web_path)
+    data = web / "data"
+    backup = web / BACKUP
+    if not backup.is_dir():
+        shutil.copytree(data, backup)
+    # Start from a clean copy of the originals, then overlay translated files.
+    for f in backup.iterdir():
+        if f.is_file():
+            shutil.copy2(f, data / f.name)
+    written = 0
+    for rel, text in files.items():
+        name = Path(rel).name
+        if Path(rel).parent.name.lower() != "data" or "/" in name or "\\" in name:
+            continue
+        json.loads(text)  # never write broken JSON
+        tmp = data / (name + ".tmp")
+        tmp.write_text(text, "utf-8")
+        os.replace(tmp, data / name)
+        written += 1
+    return {"written": written, "backup": str(backup)}
+
+
+def restore(web_path: str) -> dict:
+    web = Path(web_path)
+    backup = web / BACKUP
+    if not backup.is_dir():
+        return {"ok": False, "message": "Резервной копии нет — игра не переводилась этой программой."}
+    for f in backup.iterdir():
+        if f.is_file():
+            shutil.copy2(f, web / "data" / f.name)
+    return {"ok": True}
+
+
+def _mem_file(web_path: str, pair: str) -> Path:
+    h = hashlib.sha1(str(Path(web_path).resolve()).lower().encode()).hexdigest()[:16]
+    safe = "".join(c for c in pair if c.isalnum() or c == "-")
+    return app_dir() / "memory" / f"{h}-{safe}.json"
+
+
+def load_memory(web_path: str, pair: str) -> str:
+    f = _mem_file(web_path, pair)
+    return f.read_text("utf-8") if f.is_file() else "{}"
+
+
+def save_memory(web_path: str, pair: str, text: str) -> None:
+    f = _mem_file(web_path, pair)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(text, "utf-8")
+    os.replace(tmp, f)

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RPGM Translator</title>
+<style>
+:root{--bg:#1a1c22;--side:#15171c;--card:#242731;--line:#353948;--ink:#eef0f6;--dim:#9aa1b5;--gold:#ffd25a;--ok:#5bd18b;--bad:#ff8a8a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:270px minmax(0,1fr);overflow:hidden}
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{padding:18px 18px 10px;font-size:20px;font-weight:700;display:flex;gap:10px;align-items:center}
+.brand span{color:var(--gold)}
+.open{margin:6px 14px 12px}
+.rec-h{padding:6px 18px;color:var(--dim);font-size:12px;text-transform:none}
+#recent{flex:1;overflow:auto;padding:0 8px 12px}
+.ri{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border-radius:10px;border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.ri:hover{background:#ffffff0d}.ri.act{background:#ffd25a1f}
+.ri b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ri small{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ri .x{flex:none;opacity:0;color:var(--dim);padding:2px 6px}
+.ri:hover .x{opacity:1}
+main{overflow:auto;padding:22px 26px 40px}
+.empty{max-width:560px;margin:12vh auto;text-align:center;color:var(--dim)}
+.empty h1{color:var(--ink);font-size:26px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.head{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.head h1{margin:0;font-size:24px;flex:1}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;background:#ffffff14;font-size:12px;font-weight:600;margin-right:6px}
+.tag.ok{background:#5bd18b33;color:#9df0bf}
+.path{color:var(--dim);font-size:12px;margin-top:4px;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label.f{display:grid;gap:4px;font-size:12px;color:var(--dim)}
+select,input[type=text],input[type=password],input[type=search]{width:100%;min-height:38px;font:inherit;background:#14161b;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+.engs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.eng{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.eng:has(input:checked){border-color:var(--gold);background:#ffd25a12}
+.eng input{margin-top:3px;accent-color:var(--gold)}
+.eng b{display:block}.eng span{font-size:12px;color:var(--dim)}
+.chks{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
+.chk{display:flex;gap:8px;align-items:center}
+.chk input{accent-color:var(--gold);width:16px;height:16px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;border-radius:10px;border:1px solid var(--line);background:#ffffff0a;color:var(--ink);font:600 14px "Segoe UI",system-ui,sans-serif;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:#ffffff14}
+.btn.main{background:var(--gold);border-color:var(--gold);color:#1a1300}
+.btn.main:hover{filter:brightness(1.05)}
+.btn.del{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.5}
+.bar{height:10px;border-radius:99px;background:#14161b;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ffb347);transition:width .3s}
+#log{font:12px/1.5 Consolas,ui-monospace,monospace;color:var(--dim);max-height:160px;overflow:auto;white-space:pre-wrap}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tab{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px "Segoe UI",sans-serif;cursor:pointer}
+.tab.act{background:var(--gold);color:#1a1300;border-color:var(--gold)}
+.edbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.edbar input[type=search]{flex:1;min-width:200px}
+table{width:100%;border-collapse:collapse}
+td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+td.s{width:45%;color:#d7dbe8;white-space:pre-wrap;word-break:break-word;font-size:14px}
+td textarea{width:100%;min-height:38px;resize:vertical;font:14px "Segoe UI",sans-serif;background:#14161b;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+td textarea.bad{border-color:var(--bad)}
+td textarea.dirty{border-color:var(--gold)}
+.ph{color:var(--gold);font-weight:600}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;color:var(--dim)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">RPGM <span>Translator</span></div>
+  <button class="btn main open" id="openBtn">＋ Открыть игру</button>
+  <div class="rec-h">Недавние игры</div>
+  <div id="recent"></div>
+</aside>
+<main>
+  <div class="empty" id="empty">
+    <h1>Переводчик игр RPG Maker</h1>
+    <p>Откройте папку с игрой RPG Maker MV или MZ: программа сама определит язык, переведёт диалоги, предметы и меню и запустит игру. Скрипты и плагины не трогаются, оригинал сохраняется в <b>data_original</b>.</p>
+    <button class="btn main" id="openBtn2">Открыть папку с игрой</button>
+  </div>
+
+  <div id="gameView" hidden>
+    <div class="card">
+      <div class="head">
+        <h1 id="gTitle"></h1>
+        <button class="btn" id="folderBtn">Открыть папку</button>
+      </div>
+      <div><span class="tag" id="gEngine"></span><span class="tag" id="gState"></span><span class="tag" id="gLang"></span></div>
+      <div class="path" id="gPath"></div>
+    </div>
+
+    <div class="tabs"><button class="tab act" data-tab="tr">Перевод</button><button class="tab" data-tab="ed">Редактор перевода</button></div>
+
+    <div id="trView">
+      <div class="card">
+        <div class="grid">
+          <label class="f">Язык игры<select id="src">
+            <option value="ja">Японский</option><option value="en">Английский</option><option value="zh">Китайский</option><option value="ko">Корейский</option>
+            <option value="ru">Русский</option><option value="es">Испанский</option><option value="fr">Французский</option><option value="de">Немецкий</option></select></label>
+          <label class="f">Перевести на<select id="tgt">
+            <option value="ru">Русский</option><option value="en">Английский</option><option value="uk">Украинский</option><option value="uz">Узбекский (Google)</option>
+            <option value="es">Испанский</option><option value="de">Немецкий</option><option value="fr">Французский</option><option value="tr">Турецкий</option><option value="pl">Польский</option></select></label>
+        </div>
+        <div class="engs">
+          <label class="eng"><input type="radio" name="eng" value="google" checked><div><b>Google Переводчик</b><span>Бесплатно, без ключа, нужен интернет. Неофициальный способ — Google может временно ограничить.</span></div></label>
+          <label class="eng"><input type="radio" name="eng" value="argos"><div><b>Argos — офлайн</b><span>Бесплатно, без интернета после загрузки моделей (~100 МБ на пару языков). Качество проще.</span></div></label>
+          <label class="eng"><input type="radio" name="eng" value="deepl"><div><b>DeepL</b><span>Лучшее качество. Нужен ключ API (бесплатно 500 000 символов/мес).</span></div></label>
+        </div>
+        <label class="f" id="keyBox" hidden style="margin-top:10px">Ключ DeepL API<input type="password" id="key" placeholder="xxxxxxxx-xxxx-…:fx"></label>
+        <div class="chks">
+          <label class="chk"><input type="checkbox" id="oDialog" checked>Диалоги и выборы</label>
+          <label class="chk"><input type="checkbox" id="oDb" checked>Предметы, навыки, герои</label>
+          <label class="chk"><input type="checkbox" id="oSys" checked>Меню и термины</label>
+        </div>
+        <div class="btns">
+          <button class="btn main" id="goPlay">▶ Перевести и играть</button>
+          <button class="btn" id="go">Только перевести</button>
+          <button class="btn" id="play">Играть</button>
+          <button class="btn del" id="restore">Вернуть оригинал</button>
+        </div>
+        <div class="note"><b>Не трогается никогда:</b> скрипты, плагины, комментарии событий, заметки, имена файлов, переключатели и переменные. Коды \C[2], \N[1], %1 сохраняются. Уже переведённые фразы запоминаются — повторный перевод быстрый и бесплатный.</div>
+      </div>
+      <div class="card" id="run" hidden>
+        <div id="stage"></div>
+        <div class="bar"><i id="prog"></i></div>
+        <div id="log"></div>
+        <div class="btns"><button class="btn" id="stop">Остановить</button></div>
+      </div>
+    </div>
+
+    <div id="edView" hidden>
+      <div class="card">
+        <div class="edbar">
+          <input type="search" id="q" placeholder="Поиск по оригиналу или переводу">
+          <label class="chk"><input type="checkbox" id="onlyMissing">Только непереведённые</label>
+          <button class="btn main" id="edSave" disabled>Сохранить и применить к игре</button>
+        </div>
+        <div class="note" id="edInfo" style="margin:0 0 8px"></div>
+        <table><tbody id="rows"></tbody></table>
+        <div class="pager"><button class="btn" id="prev">‹</button><span id="pg"></span><button class="btn" id="next">›</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="translate-core.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let api = null, game = null, files = null, segs = [], mem = {}, memKey = '', stop = false, running = false;
+
+function ready(f) { if (window.pywebview && pywebview.api) f(); else window.addEventListener('pywebviewready', f); }
+
+function opts() { return { src: $('#src').value, dialog: $('#oDialog').checked, database: $('#oDb').checked, system: $('#oSys').checked }; }
+function eng() { return document.querySelector('input[name=eng]:checked').value; }
+function syncEng() { $('#keyBox').hidden = eng() !== 'deepl'; }
+document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('change', () => { syncEng(); saveSettings(); }));
+['src', 'tgt', 'key'].forEach(id => $('#' + id).addEventListener('change', saveSettings));
+function saveSettings() { api && api.set_settings({ src: $('#src').value, tgt: $('#tgt').value, eng: eng(), key: $('#key').value.trim() }); }
+
+async function loadRecent() {
+  const rec = await api.recent();
+  $('#recent').innerHTML = rec.length ? rec.map(r => `<button class="ri${game && game.path === r.path ? ' act' : ''}" data-p="${esc(r.path)}"><span style="flex:1;min-width:0"><b>${esc(r.title)}</b><small>RPG Maker ${esc(r.engine)} · ${esc(r.path)}</small></span><span class="x" data-x="${esc(r.path)}" title="Убрать из списка">✕</span></button>`).join('') : '<div class="rec-h">Пока пусто</div>';
+}
+$('#recent').addEventListener('click', e => {
+  const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); api.forget(x.dataset.x).then(loadRecent); return; }
+  const b = e.target.closest('[data-p]'); if (b) openGame(b.dataset.p);
+});
+
+async function pick() { const p = await api.pick_folder(); if (p) openGame(p); }
+$('#openBtn').onclick = pick; $('#openBtn2').onclick = pick;
+
+function detectLang(fs) {
+  const s = TR.collect(fs, { src: 'auto', dialog: true, database: true, system: true }).join('');
+  const kana = (s.match(/[぀-ヿ]/g) || []).length, hang = (s.match(/[가-힯]/g) || []).length;
+  const han = (s.match(/[一-鿿]/g) || []).length, cyr = (s.match(/[Ѐ-ӿ]/g) || []).length, lat = (s.match(/[A-Za-z]/g) || []).length;
+  if (kana > 20) return 'ja'; if (hang > 20) return 'ko'; if (han > 20) return 'zh'; if (cyr > lat) return 'ru'; return 'en';
+}
+
+async function openGame(p) {
+  if (running) return;
+  let g;
+  try { g = await api.open_game(p); } catch (e) { alert(e.message || e); return; }
+  if (!g.ok) { $('#empty').hidden = false; $('#gameView').hidden = true; $('#empty').querySelector('p').textContent = g.message; return; }
+  game = g; files = null;
+  $('#empty').hidden = true; $('#gameView').hidden = false; $('#run').hidden = true;
+  $('#gTitle').textContent = g.title; $('#gEngine').textContent = 'RPG Maker ' + g.engine; $('#gPath').textContent = g.path;
+  $('#gState').textContent = g.hasBackup ? 'переведена' : 'оригинал'; $('#gState').className = 'tag' + (g.hasBackup ? ' ok' : '');
+  $('#play').disabled = !g.exe; $('#restore').disabled = !g.hasBackup;
+  loadRecent();
+  const raw = await api.read_data(g.path); files = {};
+  for (const k in raw) { try { files[k] = JSON.parse(raw[k]); } catch (e) {} }
+  const lang = detectLang(files); $('#src').value = lang;
+  $('#gLang').textContent = 'язык: ' + $('#src').selectedOptions[0].textContent.toLowerCase();
+  showTab('tr');
+}
+$('#folderBtn').onclick = () => game && api.open_folder(game.path);
+$('#play').onclick = () => game && api.launch(game.exe);
+$('#restore').onclick = async () => {
+  if (!game) return;
+  if (!$('#restore').dataset.sure) { $('#restore').dataset.sure = 1; $('#restore').textContent = 'Точно вернуть оригинал?'; setTimeout(() => { delete $('#restore').dataset.sure; $('#restore').textContent = 'Вернуть оригинал'; }, 4000); return; }
+  await api.restore(game.path); delete $('#restore').dataset.sure; $('#restore').textContent = 'Вернуть оригинал';
+  $('#gState').textContent = 'оригинал восстановлен'; $('#gState').className = 'tag';
+};
+
+function log(t) { const l = $('#log'); l.textContent += t + '\n'; l.scrollTop = 1e9; }
+function stage(t, p) { $('#stage').textContent = t; if (p != null) $('#prog').style.width = Math.round(p * 100) + '%'; }
+window.onProgress = t => stage(t);
+$('#stop').onclick = () => { stop = true; $('#stop').disabled = true; stage('Останавливаю… переведённое сохранится.'); };
+
+async function loadMem() { memKey = $('#src').value + '-' + $('#tgt').value; try { mem = JSON.parse(await api.load_memory(game.path, memKey)); } catch (e) { mem = {}; } }
+
+async function applyToGame(o) {
+  const { out, report } = TR.apply(files, o, mem);
+  const r = await api.write_translation(game.path, out);
+  report.skipped.forEach(s => log('Файл оставлен без перевода (проверка не пройдена): ' + s));
+  game.hasBackup = true; $('#gState').textContent = 'переведена'; $('#gState').className = 'tag ok'; $('#restore').disabled = false;
+  return { report, written: r.written };
+}
+
+async function run(launch) {
+  if (!game || !files || running) return;
+  const o = opts(), src = o.src, tgt = $('#tgt').value, engine = eng(), key = $('#key').value.trim();
+  if (src === tgt) { stage('Язык игры и язык перевода совпадают.'); $('#run').hidden = false; return; }
+  if (engine === 'deepl' && !key) { $('#keyBox').hidden = false; $('#key').focus(); return; }
+  if (engine === 'argos' && tgt === 'uz') { $('#run').hidden = false; stage('Argos не умеет узбекский — выберите Google.'); return; }
+  running = true; stop = false; $('#run').hidden = false; $('#log').textContent = ''; $('#stop').disabled = false;
+  document.querySelectorAll('#trView .btns .btn').forEach(b => b.disabled = b.id !== 'stop');
+  try {
+    await loadMem();
+    segs = TR.collect(files, o);
+    const todo = segs.filter(s => typeof mem[s] !== 'string');
+    log(`Фраз в игре: ${segs.length}, уже переведено ранее: ${segs.length - todo.length}`);
+    const size = engine === 'deepl' ? 40 : engine === 'argos' ? 24 : 16;
+    let since = 0;
+    const pass = async (list, label, p0, p1) => {
+      let done = 0;
+      for (let i = 0; i < list.length && !stop; i += size) {
+        const batch = list.slice(i, i + size);
+        const res = await api.translate(batch, src, tgt, engine, key);
+        batch.forEach((s, k) => { if (typeof res[k] === 'string' && res[k].trim()) mem[s] = res[k]; });
+        done += batch.length; since += batch.length;
+        stage(`${label}: ${done} из ${list.length}`, p0 + (p1 - p0) * done / list.length);
+        if (since >= 200) { await api.save_memory(game.path, memKey, JSON.stringify(mem)); since = 0; }
+      }
+    };
+    stage('Перевожу…', 0.02);
+    await pass(todo, 'Перевожу фразы', 0.02, 0.85);
+    if (!stop) { const need = TR.need(files, o, mem); if (need.length) { log(`Уточняю ${need.length} кусочков с кодами.`); await pass(need, 'Уточняю фразы с кодами', 0.85, 0.93); } }
+    await api.save_memory(game.path, memKey, JSON.stringify(mem));
+    stage('Записываю перевод в игру…', 0.96);
+    const { report, written } = await applyToGame(o);
+    const n = segs.filter(s => typeof mem[s] === 'string').length;
+    stage(`${stop ? 'Частично готово' : 'Готово'}: переведено ${n} из ${segs.length} фраз, файлов: ${written}. Оригинал — в data_original.`, 1);
+    log(`Перенесено по строкам: ${report.stats.blocks}, переведено по частям: ${report.stats.fallback}.`);
+    if (launch && game.exe) { log('Запускаю игру…'); await api.launch(game.exe); }
+  } catch (e) { stage('Ошибка: ' + (e.message || e)); log('Ошибка: ' + (e.message || e)); }
+  running = false;
+  document.querySelectorAll('#trView .btns .btn').forEach(b => b.disabled = false);
+  $('#play').disabled = !game.exe; $('#stop').disabled = true;
+}
+$('#goPlay').onclick = () => run(true);
+$('#go').onclick = () => run(false);
+
+/* ---------- editor ---------- */
+let page = 0, view = [], dirty = false;
+const PER = 100;
+function showTab(t) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('act', b.dataset.tab === t));
+  $('#trView').hidden = t !== 'tr'; $('#edView').hidden = t !== 'ed';
+  if (t === 'ed') openEditor();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+async function openEditor() {
+  if (!files) return;
+  await loadMem(); segs = TR.collect(files, opts()); dirty = false; $('#edSave').disabled = true; page = 0; filter();
+}
+function filter() {
+  const q = $('#q').value.trim().toLowerCase(), miss = $('#onlyMissing').checked;
+  view = segs.filter(s => (!miss || typeof mem[s] !== 'string') && (!q || s.toLowerCase().includes(q) || String(mem[s] || '').toLowerCase().includes(q)));
+  const done = segs.filter(s => typeof mem[s] === 'string').length;
+  $('#edInfo').textContent = `Перевод ${$('#src').selectedOptions[0].textContent.toLowerCase()} → ${$('#tgt').selectedOptions[0].textContent.toLowerCase()}: переведено ${done} из ${segs.length} фраз. {0}, {1}… — это коды игры (цвет, имя, переменная), их нужно оставить в переводе.`;
+  renderRows();
+}
+function hl(s) { return esc(s).replace(/\{\d+\}/g, m => `<span class="ph">${m}</span>`); }
+function renderRows() {
+  const pages = Math.max(1, Math.ceil(view.length / PER)); page = Math.min(page, pages - 1);
+  const slice = view.slice(page * PER, page * PER + PER);
+  $('#rows').innerHTML = slice.map((s, i) => `<tr><td class="s">${hl(s)}</td><td><textarea data-i="${page * PER + i}" rows="2">${esc(mem[s] || '')}</textarea></td></tr>`).join('') || '<tr><td>Ничего не найдено</td></tr>';
+  $('#pg').textContent = `${page + 1} / ${pages}`;
+}
+$('#rows').addEventListener('input', e => {
+  const t = e.target.closest('textarea'); if (!t) return;
+  const s = view[+t.dataset.i], v = t.value;
+  if (v.trim()) mem[s] = v; else delete mem[s];
+  const n = (s.match(/\{\d+\}/g) || []).length;
+  t.classList.toggle('bad', !!v.trim() && !TR.validTpl(v, n)); t.classList.add('dirty');
+  t.title = t.classList.contains('bad') ? 'Не хватает кода {N} — эта фраза будет переведена по частям' : '';
+  dirty = true; $('#edSave').disabled = false;
+});
+$('#q').addEventListener('input', () => { page = 0; filter(); });
+$('#onlyMissing').addEventListener('change', () => { page = 0; filter(); });
+$('#prev').onclick = () => { if (page > 0) { page--; renderRows(); } };
+$('#next').onclick = () => { if ((page + 1) * PER < view.length) { page++; renderRows(); } };
+$('#edSave').onclick = async () => {
+  $('#edSave').disabled = true; $('#edSave').textContent = 'Применяю…';
+  await api.save_memory(game.path, memKey, JSON.stringify(mem));
+  const { written } = await applyToGame(opts());
+  $('#edSave').textContent = `Применено (${written} файлов)`; dirty = false;
+  setTimeout(() => { $('#edSave').textContent = 'Сохранить и применить к игре'; }, 2500);
+  document.querySelectorAll('textarea.dirty').forEach(t => t.classList.remove('dirty'));
+};
+
+ready(async () => {
+  api = pywebview.api;
+  const st = await api.get_settings();
+  if (st.tgt) $('#tgt').value = st.tgt;
+  if (st.eng) { const r = document.querySelector(`input[name=eng][value=${st.eng}]`); if (r) r.checked = true; }
+  if (st.key) $('#key').value = st.key;
+  syncEng(); loadRecent();
+});
+}
+</script>
+</body>
+</html>

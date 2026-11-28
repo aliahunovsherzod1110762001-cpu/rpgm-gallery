@@ -1,0 +1,69 @@
+name: Build Windows translator
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - 'app/src/main/assets/translate-core.js'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        shell: bash
+        run: |
+          python -m pip install -q -r windows/requirements.txt pyinstaller==6.11.1
+          cp app/src/main/assets/translate-core.js windows/ui/
+
+      - name: Self-test engines
+        id: selftest
+        continue-on-error: true
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python windows/selftest.py 2>&1 | tee selftest.log
+
+      - name: Build exe
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name RPGM-Translator \
+            --icon windows/icon.ico --add-data "windows/ui;ui" \
+            --paths windows --hidden-import clr \
+            --collect-all webview --collect-all ctranslate2 --collect-all sentencepiece \
+            windows/app.py
+          ls -la dist
+
+      - name: Publish log
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/wlogs && cp selftest.log /tmp/wlogs/ 2>/dev/null || true
+          ls -la dist > /tmp/wlogs/dist.txt 2>&1 || true
+          echo "run ${{ github.run_number }} selftest=${{ steps.selftest.outcome }}" > /tmp/wlogs/status.txt
+          cd /tmp/wlogs && git init -q -b ci-logs-win && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "win ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-logs-win
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-v1.${{ github.run_number }}
+          name: RPGM Translator для Windows 1.${{ github.run_number }}
+          body: |
+            Переводчик игр RPG Maker MV / MZ для Windows. Скачайте RPGM-Translator.exe и запустите — установка не нужна.
+            Переводчики: Google (без ключа), Argos (офлайн), DeepL (ключ). Оригинал игры сохраняется в data_original.
+          files: dist/RPGM-Translator.exe
