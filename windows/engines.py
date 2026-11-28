@@ -64,28 +64,86 @@ def _bing_token():
         return tok
 
 
-def bing(texts, src, tgt):
+def _bing_edge(texts, src, tgt):
+    url = ("https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0"
+           f"&from={BING_LANG.get(src, src)}&to={BING_LANG.get(tgt, tgt)}")
+    body = json.dumps([{"Text": t} for t in texts]).encode("utf-8")
+    raw = _http(url, body, {"Authorization": "Bearer " + _bing_token(), "Content-Type": "application/json"}, 60)
+    return [x["translations"][0]["text"] for x in json.loads(raw)]
+
+
+_bw = {"until": 0}
+_bw_lock = threading.Lock()
+
+
+def _bing_web_session():
+    """bing.com/translator page gives IG / IID / key / token for the free web endpoint."""
+    import http.cookiejar
+    import re
+    with _bw_lock:
+        if _bw.get("opener") and time.time() < _bw["until"]:
+            return _bw
+        jar = http.cookiejar.CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        opener.addheaders = [("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0")]
+        html = opener.open("https://www.bing.com/translator", timeout=30).read().decode("utf-8", "replace")
+        ig = re.search(r'IG:"([^"]+)"', html)
+        iid = re.search(r'data-iid="([^"]+)"', html)
+        ap = re.search(r'params_AbusePreventionHelper\s*=\s*\[(\d+),"([^"]+)",(\d+)', html)
+        if not (ig and ap):
+            raise RuntimeError("Bing: не удалось получить ключ страницы переводчика")
+        _bw.update(opener=opener, ig=ig.group(1), iid=(iid.group(1) if iid else "translator.5028"),
+                   key=ap.group(1), token=ap.group(2), until=time.time() + int(ap.group(3)) / 1000 - 60, n=0)
+        return _bw
+
+
+def _bing_web(texts, src, tgt):
     out = []
-    for i in range(0, len(texts), 50):
-        part = texts[i:i + 50]
-        url = ("https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0"
-               f"&from={BING_LANG.get(src, src)}&to={BING_LANG.get(tgt, tgt)}")
-        body = json.dumps([{"Text": t} for t in part]).encode("utf-8")
+    for t in texts:
+        sess = _bing_web_session()
+        sess["n"] += 1
+        url = f"https://www.bing.com/ttranslatev3?isVertical=1&&IG={sess['ig']}&IID={sess['iid']}.{sess['n']}"
+        body = urllib.parse.urlencode({"fromLang": BING_LANG.get(src, src), "to": BING_LANG.get(tgt, tgt),
+                                       "text": t, "token": sess["token"], "key": sess["key"]}).encode()
+        raw = sess["opener"].open(urllib.request.Request(url, body, {"Content-Type": "application/x-www-form-urlencoded"}), timeout=30).read()
+        d = json.loads(raw)
+        if isinstance(d, dict):
+            _bw["until"] = 0
+            raise RuntimeError("Bing: " + str(d.get("errorMessage") or d.get("statusCode") or d))
+        out.append(d[0]["translations"][0]["text"])
+    return out
+
+
+_bing_mode = {"m": None}
+
+
+def bing(texts, src, tgt):
+    """Tries the Edge API first, then the bing.com web translator; remembers what works."""
+    modes = [_bing_mode["m"]] if _bing_mode["m"] else ["edge", "web"]
+    last = None
+    for m in modes:
         for attempt in range(3):
             try:
-                raw = _http(url, body, {"Authorization": "Bearer " + _bing_token(), "Content-Type": "application/json"}, 60)
-                out += [x["translations"][0]["text"] for x in json.loads(raw)]
-                break
+                out = []
+                step = 50 if m == "edge" else 1
+                for i in range(0, len(texts), step):
+                    out += (_bing_edge if m == "edge" else _bing_web)(texts[i:i + step], src, tgt)
+                _bing_mode["m"] = m
+                return out
             except urllib.error.HTTPError as e:
+                last = f"Bing ({m}) ответил {e.code}"
                 if e.code == 401:
                     _bing["token"] = None
                 elif e.code == 429:
                     time.sleep(5 * (attempt + 1))
-                elif attempt == 2:
-                    raise RuntimeError(f"Bing ответил {e.code}")
-                if attempt == 2:
-                    raise RuntimeError("Bing временно ограничил запросы. Подождите или выберите другой переводчик.")
-    return out
+                    continue
+                break
+            except Exception as e:
+                last = f"Bing ({m}): {e}"
+                break
+        if _bing_mode["m"]:
+            _bing_mode["m"] = None
+    raise RuntimeError((last or "Bing недоступен") + ". Выберите другой переводчик.")
 
 
 # ---------------- Yandex (free mobile-app endpoint, no key) ----------------
