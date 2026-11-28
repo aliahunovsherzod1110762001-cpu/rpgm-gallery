@@ -277,13 +277,14 @@ def selftest(out_file):
     run("google tts", lambda: dur(voices.preview("google", "ru", "Привет! Это проверка голоса Google.", 1.0, "", 1.0, {})))
     run("google pitch", lambda: dur(voices.preview("google", "ru", "Привет! Это проверка.", 1.4, "", 1.2, {"sent": 300})))
     log = []
+    os.environ["SILERO_DEBUG"] = "1"
     t0 = _t.time()
     run("silero prepare", lambda: (voices.prepare("silero", "ru_aidar", lambda m, f=None: log.append(m)), f"{_t.time() - t0:.0f}s", log[-8:]))
     run("silero voices", lambda: [v["id"] for v in voices.list_voices("silero", "ru")])
     sp = (voices.list_voices("silero", "ru") or [{"id": "ru_aidar"}])[0]["id"]
     t1 = _t.time()
     run("silero synth", lambda: (dur(voices.preview("silero", sp, "Привет! Это проверка озвучки. Замок на двери, а мы в замке.", 1.0, "", 1.0, {})), f"{_t.time() - t1:.1f}s"))
-    run("silero log", lambda: (silero.home() / "worker.log").read_text("utf-8", "replace")[-1500:])
+    run("silero log", lambda: (silero.home() / "worker.log").read_text("utf-8", "replace")[:12000])
     run("silero pitch", lambda: dur(voices.preview("silero", sp, "Привет!\nКак дела?", 1.2, "", 1.15, {"line": 600})))
     Path(out_file).write_text("\n".join(lines), "utf-8")
 
