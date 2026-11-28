@@ -23,6 +23,11 @@ NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 WORKER = r'''
 import sys, json, wave, re, os
+for _s in (sys.stdin, sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 os.environ.setdefault("OMP_NUM_THREADS", str(max(1, min(4, os.cpu_count() or 1))))
 import torch
 torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
@@ -210,6 +215,8 @@ class _Worker:
         env = dict(os.environ)
         for k in ("PYTHONHOME", "PYTHONPATH"):
             env.pop(k, None)
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
         self.p = subprocess.Popen([str(py_exe()), "-u", str(home() / "worker.py"), str(model_file())],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(home() / "worker.log", "w", encoding="utf-8"),
                                   cwd=str(home()), creationflags=NO_WINDOW, env=env,
