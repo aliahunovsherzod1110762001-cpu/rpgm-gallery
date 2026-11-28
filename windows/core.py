@@ -129,3 +129,69 @@ def save_memory(web_path: str, pair: str, text: str) -> None:
     tmp = f.with_suffix(".tmp")
     tmp.write_text(text, "utf-8")
     os.replace(tmp, f)
+
+
+# ---------------- Voice-over plugin (RPGM_Voice.js) ----------------
+
+VOICE = "RPGM_Voice"
+PLUGINS_BACKUP = "plugins.original.js"
+
+
+def _plugins_path(web: Path) -> Path:
+    return web / "js" / "plugins.js"
+
+
+def _read_plugins(web: Path):
+    text = _plugins_path(web).read_text("utf-8-sig")
+    i = text.find("$plugins")
+    a = text.find("[", i)
+    b = text.rfind("]")
+    if i < 0 or a < 0 or b < a:
+        raise ValueError("Не удалось прочитать js/plugins.js")
+    return text[:a], json.loads(text[a:b + 1])
+
+
+def _write_plugins(web: Path, head: str, plugins: list):
+    body = "[\n" + ",\n".join(json.dumps(p, ensure_ascii=False) for p in plugins) + "\n];\n"
+    out = head + body
+    json.loads(body.rstrip().rstrip(";"))  # sanity
+    tmp = _plugins_path(web).with_suffix(".js.tmp")
+    tmp.write_text(out, "utf-8")
+    os.replace(tmp, _plugins_path(web))
+
+
+def voice_state(web_path: str) -> dict:
+    web = Path(web_path)
+    try:
+        _, plugins = _read_plugins(web)
+    except Exception as e:
+        return {"ok": False, "message": str(e)}
+    entry = next((p for p in plugins if p.get("name") == VOICE), None)
+    return {"ok": True, "installed": bool(entry and entry.get("status") and (web / "js" / "plugins" / (VOICE + ".js")).is_file()),
+            "params": (entry or {}).get("parameters", {})}
+
+
+def install_voice(web_path: str, plugin_source: str, params: dict) -> dict:
+    web = Path(web_path)
+    head, plugins = _read_plugins(web)
+    backup = web / "js" / PLUGINS_BACKUP
+    if not backup.is_file():
+        shutil.copy2(_plugins_path(web), backup)
+    (web / "js" / "plugins").mkdir(exist_ok=True)
+    (web / "js" / "plugins" / (VOICE + ".js")).write_text(plugin_source, "utf-8")
+    entry = {"name": VOICE, "status": True,
+             "description": "Озвучка сообщений (RPGM Translator). F7 — вкл/выкл.",
+             "parameters": {k: str(v) for k, v in (params or {}).items()}}
+    plugins = [p for p in plugins if p.get("name") != VOICE] + [entry]  # last: wraps other message plugins
+    _write_plugins(web, head, plugins)
+    return {"ok": True}
+
+
+def remove_voice(web_path: str) -> dict:
+    web = Path(web_path)
+    head, plugins = _read_plugins(web)
+    _write_plugins(web, head, [p for p in plugins if p.get("name") != VOICE])
+    f = web / "js" / "plugins" / (VOICE + ".js")
+    if f.is_file():
+        f.unlink()
+    return {"ok": True}

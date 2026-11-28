@@ -70,6 +70,17 @@ class Api:
         if hasattr(os, "startfile"):
             os.startfile(path)
 
+    # ---- voice-over ----
+    def voice_state(self, path):
+        return core.voice_state(path)
+
+    def install_voice(self, path, params):
+        src = (HERE / "ui" / "RPGM_Voice.js").read_text("utf-8")
+        return core.install_voice(path, src, params)
+
+    def remove_voice(self, path):
+        return core.remove_voice(path)
+
     # ---- translation ----
     def translate(self, texts, src, tgt, engine, key=""):
         def progress(msg):

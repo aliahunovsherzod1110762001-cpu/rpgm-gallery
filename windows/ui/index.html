@@ -123,6 +123,27 @@ td textarea.dirty{border-color:var(--gold)}
         </div>
         <div class="note"><b>Не трогается никогда:</b> скрипты, плагины, комментарии событий, заметки, имена файлов, переключатели и переменные. Коды \C[2], \N[1], %1 сохраняются. Уже переведённые фразы запоминаются — повторный перевод быстрый и бесплатный.</div>
       </div>
+      <div class="card" id="voiceCard">
+        <div class="head"><h2 style="margin:0;font-size:17px;flex:1">🔊 Озвучка во время игры</h2><span class="tag" id="vState">выключена</span></div>
+        <div class="note" style="margin-top:4px">Реплики персонажей читаются вслух голосами Windows — бесплатно и без интернета. В игре <b>F7</b> включает и выключает озвучку.</div>
+        <div class="grid" style="margin-top:12px">
+          <label class="f">Голос<select id="vVoice"></select></label>
+          <label class="f">Скорость: <span id="vRateT">1.0</span><input type="range" id="vRate" min="0.5" max="2" step="0.1" value="1"></label>
+          <label class="f">Громкость: <span id="vVolT">100%</span><input type="range" id="vVol" min="0.1" max="1" step="0.1" value="1"></label>
+        </div>
+        <div class="chks">
+          <label class="chk"><input type="checkbox" id="vPer" checked>Разные голоса для персонажей</label>
+          <label class="chk"><input type="checkbox" id="vNames" checked>Читать имя говорящего</label>
+          <label class="chk"><input type="checkbox" id="vChoices">Читать варианты выбора</label>
+          <label class="chk"><input type="checkbox" id="vStop" checked>Останавливать при пролистывании</label>
+        </div>
+        <div class="btns">
+          <button class="btn" id="vTest">▶ Проверить голос</button>
+          <button class="btn main" id="vInstall">Включить озвучку в игре</button>
+          <button class="btn del" id="vRemove" hidden>Убрать озвучку</button>
+        </div>
+        <div class="note" id="vHint"></div>
+      </div>
       <div class="card" id="run" hidden>
         <div id="stage"></div>
         <div class="bar"><i id="prog"></i></div>
@@ -194,6 +215,7 @@ async function openGame(p) {
   const raw = await api.read_data(g.path); files = {};
   for (const k in raw) { try { files[k] = JSON.parse(raw[k]); } catch (e) {} }
   const lang = detectLang(files); $('#src').value = lang;
+  refreshVoice();
   $('#gLang').textContent = 'язык: ' + $('#src').selectedOptions[0].textContent.toLowerCase();
   showTab('tr');
 }
@@ -264,6 +286,59 @@ async function run(launch) {
 }
 $('#goPlay').onclick = () => run(true);
 $('#go').onclick = () => run(false);
+
+/* ---------- voice-over ---------- */
+const synth = window.speechSynthesis;
+let voices = [];
+function listVoices() {
+  voices = (synth ? synth.getVoices() : []).filter(v => v.localService !== false);
+  const tgt = $('#tgt').value, prev = $('#vVoice').value;
+  const sorted = voices.slice().sort((a, b) => (b.lang.startsWith(tgt) - a.lang.startsWith(tgt)) || a.lang.localeCompare(b.lang));
+  $('#vVoice').innerHTML = sorted.length ? sorted.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('') : '<option value="">Голоса не найдены</option>';
+  if (prev && sorted.some(v => v.name === prev)) $('#vVoice').value = prev;
+  const has = voices.some(v => v.lang.toLowerCase().startsWith(tgt));
+  const same = voices.filter(v => v.lang.toLowerCase().startsWith(tgt)).length;
+  $('#vHint').textContent = !has ? `В Windows нет голоса для языка «${$('#tgt').selectedOptions[0].textContent}». Добавьте его: Параметры → Время и язык → Речь → Добавить голоса.`
+    : same < 2 ? 'Установлен один голос этого языка — персонажи будут различаться высотой голоса. Больше голосов: Параметры → Время и язык → Речь.' : `Голосов этого языка: ${same} — персонажам достанутся разные.`;
+}
+if (synth) { listVoices(); synth.onvoiceschanged = listVoices; }
+$('#tgt').addEventListener('change', listVoices);
+$('#vRate').oninput = () => $('#vRateT').textContent = (+$('#vRate').value).toFixed(1);
+$('#vVol').oninput = () => $('#vVolT').textContent = Math.round($('#vVol').value * 100) + '%';
+function vParams() {
+  const v = voices.find(x => x.name === $('#vVoice').value);
+  return { lang: v ? v.lang : $('#tgt').value, voice: $('#vVoice').value, rate: $('#vRate').value, pitch: '1', volume: $('#vVol').value,
+    names: String($('#vNames').checked), choices: String($('#vChoices').checked), stop: String($('#vStop').checked), perChar: String($('#vPer').checked) };
+}
+$('#vTest').onclick = () => {
+  if (!synth) return; synth.cancel();
+  const v = voices.find(x => x.name === $('#vVoice').value);
+  const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[(v ? v.lang : $('#tgt').value).slice(0, 2)] || 'Hello!';
+  const u = new SpeechSynthesisUtterance(sample); if (v) { u.voice = v; u.lang = v.lang; }
+  u.rate = +$('#vRate').value; u.volume = +$('#vVol').value; synth.speak(u);
+};
+async function refreshVoice() {
+  if (!game) return;
+  const st = await api.voice_state(game.path);
+  if (!st.ok) { $('#vState').textContent = 'недоступна'; $('#vInstall').disabled = true; $('#vHint').textContent = st.message; return; }
+  $('#vInstall').disabled = false;
+  $('#vState').textContent = st.installed ? 'включена в игре' : 'выключена'; $('#vState').className = 'tag' + (st.installed ? ' ok' : '');
+  $('#vInstall').textContent = st.installed ? 'Сохранить настройки озвучки' : 'Включить озвучку в игре';
+  $('#vRemove').hidden = !st.installed;
+  const p = st.params || {};
+  if (p.voice) $('#vVoice').value = p.voice;
+  if (p.rate) { $('#vRate').value = p.rate; $('#vRate').oninput(); }
+  if (p.volume) { $('#vVol').value = p.volume; $('#vVol').oninput(); }
+  if (p.perChar) $('#vPer').checked = p.perChar !== 'false';
+  if (p.names) $('#vNames').checked = p.names !== 'false';
+  if (p.choices) $('#vChoices').checked = p.choices === 'true';
+  if (p.stop) $('#vStop').checked = p.stop !== 'false';
+}
+$('#vInstall').onclick = async () => {
+  try { await api.install_voice(game.path, vParams()); await refreshVoice(); $('#vHint').textContent = 'Готово. Запустите игру — реплики будут озвучиваться. F7 — вкл/выкл.'; }
+  catch (e) { $('#vHint').textContent = 'Ошибка: ' + (e.message || e); }
+};
+$('#vRemove').onclick = async () => { await api.remove_voice(game.path); refreshVoice(); };
 
 /* ---------- editor ---------- */
 let page = 0, view = [], dirty = false;
