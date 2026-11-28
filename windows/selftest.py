@@ -13,6 +13,9 @@ def run(name, fn):
 
 ok_argos = run("argos en->ru", lambda: engines.argos(["Welcome to the village, {0}!", "Potion"], "en", "ru", print))
 ok_google = run("google ja->ru", lambda: engines.google(["ようこそ、{0}さん！", "ポーション"], "ja", "ru"))
+ok_bing = run("bing ja->ru", lambda: engines.bing(["ようこそ、{0}さん！", "ポーション"], "ja", "ru"))
+ok_yandex = run("yandex ja->ru", lambda: engines.yandex(["ようこそ、{0}さん！", "ポーション"], "ja", "ru"))
+ok_mm = run("mymemory ja->ru", lambda: engines.mymemory(["ポーション"], "ja", "ru"))
 open("selftest-result.txt", "w", encoding="utf-8").write(f"argos={ok_argos} google={ok_google}\n")
 
 # ---- voices ----

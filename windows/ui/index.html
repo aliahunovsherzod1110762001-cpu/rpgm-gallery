@@ -106,6 +106,9 @@ td textarea.dirty{border-color:var(--gold)}
         </div>
         <div class="engs">
           <label class="eng"><input type="radio" name="eng" value="google" checked><div><b>Google Переводчик</b><span>Бесплатно, без ключа, нужен интернет. Неофициальный способ — Google может временно ограничить.</span></div></label>
+          <label class="eng"><input type="radio" name="eng" value="bing"><div><b>Bing (Microsoft)</b><span>Бесплатно, без ключа, хорошее качество. Тот же переводчик, что встроен в Edge.</span></div></label>
+          <label class="eng"><input type="radio" name="eng" value="yandex"><div><b>Яндекс Переводчик</b><span>Бесплатно, без ключа, силён в русском. Неофициальный доступ — Яндекс может его закрыть.</span></div></label>
+          <label class="eng"><input type="radio" name="eng" value="mymemory"><div><b>MyMemory</b><span>Бесплатно, без ключа, но лимит ~5000 символов в день — для маленьких игр.</span></div></label>
           <label class="eng"><input type="radio" name="eng" value="argos"><div><b>Argos — офлайн</b><span>Бесплатно, без интернета после загрузки моделей (~100 МБ на пару языков). Качество проще.</span></div></label>
           <label class="eng"><input type="radio" name="eng" value="deepl"><div><b>DeepL</b><span>Лучшее качество. Нужен ключ API (бесплатно 500 000 символов/мес).</span></div></label>
         </div>
@@ -284,7 +287,7 @@ async function run(launch) {
     segs = TR.collect(files, o);
     const todo = segs.filter(s => typeof mem[s] !== 'string');
     log(`Фраз в игре: ${segs.length}, уже переведено ранее: ${segs.length - todo.length}`);
-    const size = engine === 'deepl' ? 40 : engine === 'argos' ? 24 : 16;
+    const size = { deepl: 40, argos: 24, bing: 40, yandex: 20, mymemory: 4 }[engine] || 16;
     let since = 0;
     const pass = async (list, label, p0, p1) => {
       let done = 0;

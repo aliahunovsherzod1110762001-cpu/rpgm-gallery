@@ -46,6 +46,88 @@ def google(texts, src, tgt):
         return list(ex.map(lambda t: _google_one(t, zh.get(src, src), zh.get(tgt, tgt)), texts))
 
 
+# ---------------- Bing / Microsoft Translator (free Edge token, no key) ----------------
+
+_bing = {"token": None, "until": 0}
+_bing_lock = threading.Lock()
+BING_LANG = {"zh": "zh-Hans"}
+
+
+def _bing_token():
+    with _bing_lock:
+        if _bing["token"] and time.time() < _bing["until"]:
+            return _bing["token"]
+        tok = _http("https://edge.microsoft.com/translate/auth", timeout=20).decode().strip()
+        if not tok or len(tok) < 50:
+            raise RuntimeError("Bing не выдал токен")
+        _bing.update(token=tok, until=time.time() + 8 * 60)
+        return tok
+
+
+def bing(texts, src, tgt):
+    out = []
+    for i in range(0, len(texts), 50):
+        part = texts[i:i + 50]
+        url = ("https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0"
+               f"&from={BING_LANG.get(src, src)}&to={BING_LANG.get(tgt, tgt)}")
+        body = json.dumps([{"Text": t} for t in part]).encode("utf-8")
+        for attempt in range(3):
+            try:
+                raw = _http(url, body, {"Authorization": "Bearer " + _bing_token(), "Content-Type": "application/json"}, 60)
+                out += [x["translations"][0]["text"] for x in json.loads(raw)]
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 401:
+                    _bing["token"] = None
+                elif e.code == 429:
+                    time.sleep(5 * (attempt + 1))
+                elif attempt == 2:
+                    raise RuntimeError(f"Bing ответил {e.code}")
+                if attempt == 2:
+                    raise RuntimeError("Bing временно ограничил запросы. Подождите или выберите другой переводчик.")
+    return out
+
+
+# ---------------- Yandex (free mobile-app endpoint, no key) ----------------
+
+_ya_id = None
+
+
+def yandex(texts, src, tgt):
+    global _ya_id
+    import uuid
+    if not _ya_id:
+        _ya_id = uuid.uuid4().hex + "-0-0"
+    out = []
+    for i in range(0, len(texts), 20):
+        part = texts[i:i + 20]
+        q = urllib.parse.urlencode({"id": _ya_id, "srv": "android", "lang": f"{src}-{tgt}", "format": "text"})
+        body = urllib.parse.urlencode([("text", t) for t in part]).encode()
+        try:
+            raw = _http("https://translate.yandex.net/api/v1/tr.json/translate?" + q, body,
+                        {"Content-Type": "application/x-www-form-urlencoded"}, 60)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"Яндекс ответил {e.code}" + (" — бесплатный доступ временно закрыт, выберите другой переводчик" if e.code in (403, 429) else ""))
+        d = json.loads(raw)
+        if d.get("code") != 200 or len(d.get("text", [])) != len(part):
+            raise RuntimeError("Яндекс: " + str(d.get("message") or d.get("code")))
+        out += d["text"]
+    return out
+
+
+# ---------------- MyMemory (free, ~5000 chars/day without key) ----------------
+
+def mymemory(texts, src, tgt):
+    out = []
+    for t in texts:
+        q = urllib.parse.urlencode({"q": t[:480], "langpair": f"{src}|{tgt}"})
+        d = json.loads(_http("https://api.mymemory.translated.net/get?" + q, timeout=30))
+        if d.get("responseStatus") not in (200, "200"):
+            raise RuntimeError("MyMemory: " + str(d.get("responseDetails") or "дневной лимит исчерпан"))
+        out.append(d["responseData"]["translatedText"])
+    return out
+
+
 # ---------------- DeepL ----------------
 
 def deepl(texts, src, tgt, key):
@@ -186,4 +268,10 @@ def translate(texts, src, tgt, engine, key="", progress=None):
         return deepl(texts, src, tgt, key)
     if engine == "argos":
         return argos(texts, src, tgt, progress)
+    if engine == "bing":
+        return bing(texts, src, tgt)
+    if engine == "yandex":
+        return yandex(texts, src, tgt)
+    if engine == "mymemory":
+        return mymemory(texts, src, tgt)
     return google(texts, src, tgt)
