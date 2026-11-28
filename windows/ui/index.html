@@ -21,6 +21,10 @@ aside{background:var(--side);border-right:1px solid var(--line);display:flex;fle
 .ri small{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .ri .x{flex:none;opacity:0;color:var(--dim);padding:2px 6px}
 .ri:hover .x{opacity:1}
+.upd{margin:8px 12px;padding:12px;border-radius:12px;background:#ffd25a1f;border:1px solid #ffd25a66;display:grid;gap:6px;font-size:13px}
+.upd span{color:var(--dim)}
+.ver{padding:10px 18px 14px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+.ver a{color:var(--dim)}
 main{overflow:auto;padding:22px 26px 40px}
 .empty{max-width:560px;margin:12vh auto;text-align:center;color:var(--dim)}
 .empty h1{color:var(--ink);font-size:26px;margin:0 0 8px}
@@ -74,6 +78,8 @@ td textarea.dirty{border-color:var(--gold)}
   <button class="btn main open" id="openBtn">＋ Открыть игру</button>
   <div class="rec-h">Недавние игры</div>
   <div id="recent"></div>
+  <div id="upd" class="upd" hidden><b>Доступна версия <span id="updVer"></span></b><span id="updNote">Обновление установится поверх, настройки и переводы сохранятся.</span><button class="btn main" id="updBtn">Обновить</button></div>
+  <div class="ver"><span id="verTxt">RPGM Translator</span> · <a href="#" id="updCheck">проверить обновления</a></div>
 </aside>
 <main>
   <div class="empty" id="empty">
@@ -548,8 +554,26 @@ $('#edSave').onclick = async () => {
   document.querySelectorAll('textarea.dirty').forEach(t => t.classList.remove('dirty'));
 };
 
+/* ---------- updates ---------- */
+let upd = null;
+async function checkUpdate(manual) {
+  const r = await api.check_update();
+  $('#verTxt').textContent = 'RPGM Translator ' + (r.current && r.current !== '0' ? r.current : '');
+  if (r.available) { upd = r; $('#upd').hidden = false; $('#updVer').textContent = r.version; }
+  else if (manual) $('#updCheck').textContent = r.error ? 'нет связи с GitHub' : 'установлена последняя версия';
+}
+$('#updCheck').onclick = e => { e.preventDefault(); $('#updCheck').textContent = 'проверяю…'; checkUpdate(true); };
+window.onUpdateProgress = f => { $('#updBtn').textContent = 'Скачиваю… ' + Math.round(f * 100) + '%'; };
+$('#updBtn').onclick = async () => {
+  if (!upd || running) return;
+  $('#updBtn').disabled = true; $('#updBtn').textContent = 'Скачиваю…';
+  try { await api.do_update(upd.url); $('#updBtn').textContent = 'Устанавливаю, программа перезапустится…'; }
+  catch (e) { $('#updBtn').disabled = false; $('#updBtn').textContent = 'Обновить'; $('#updNote').textContent = 'Ошибка: ' + (e.message || e); }
+};
+
 ready(async () => {
   api = pywebview.api;
+  checkUpdate(false);
   const st = await api.get_settings();
   if (st.tgt) $('#tgt').value = st.tgt;
   if (st.eng) { const r = document.querySelector(`input[name=eng][value=${st.eng}]`); if (r) r.checked = true; }

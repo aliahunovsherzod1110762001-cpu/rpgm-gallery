@@ -8,6 +8,7 @@ from pathlib import Path
 import core
 import engines
 import live
+import updater
 import voices
 
 try:
@@ -82,6 +83,35 @@ class Api:
 
     def remove_voice(self, path):
         return core.remove_voice(path)
+
+    # ---- updates ----
+    def version(self):
+        return updater.current_version(HERE)
+
+    def check_update(self):
+        try:
+            return updater.check(HERE)
+        except Exception as e:
+            return {"current": updater.current_version(HERE), "available": False, "error": str(e)}
+
+    def do_update(self, url):
+        def progress(frac):
+            if self.window:
+                self.window.evaluate_js("window.onUpdateProgress && onUpdateProgress(%s)" % json.dumps(frac))
+        for g in list(live.SERVER.games.values()):
+            try:
+                g.save(force=True)
+            except Exception:
+                pass
+        updater.download_and_install(url, progress)
+
+        def bye():
+            import time
+            time.sleep(1.0)
+            os._exit(0)
+        import threading
+        threading.Thread(target=bye, daemon=True).start()
+        return True
 
     # ---- live translation (MTool-style) ----
     def live_play(self, path, cfg, segments, exe):
