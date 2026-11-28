@@ -309,6 +309,93 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void removeGame(String id) { Games.remove(MainActivity.this, id); }
 
+        // ---------- Translator ----------
+        @JavascriptInterface
+        public String listData(String id) {
+            try { return Games.dataJson(MainActivity.this, id); } catch (Exception e) { return "[]"; }
+        }
+
+        @JavascriptInterface
+        public void translate(final int req, final String textsJson, final String src, final String tgt, final String engine, final String key) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        org.json.JSONArray in = new org.json.JSONArray(textsJson);
+                        String[] t = new String[in.length()];
+                        for (int i = 0; i < t.length; i++) t[i] = in.getString(i);
+                        String[] r = Translator.translate(t, src, tgt, engine, key);
+                        org.json.JSONArray out = new org.json.JSONArray();
+                        for (String x : r) out.put(x == null ? "" : x);
+                        js("window.onTr&&onTr(" + req + "," + JSONObject.quote(out.toString()) + ",null)");
+                    } catch (Throwable e) {
+                        String m = e.getMessage() != null ? e.getMessage() : e.toString();
+                        js("window.onTr&&onTr(" + req + ",null," + JSONObject.quote(m) + ")");
+                    }
+                }
+            }).start();
+        }
+
+        File memFile(String id, String pair) {
+            return new File(Games.trDir(MainActivity.this, id), "memory-" + pair.replaceAll("[^a-z-]", "") + ".json");
+        }
+
+        @JavascriptInterface
+        public String loadMemory(String id, String pair) {
+            String s = Games.readFile(memFile(id, pair));
+            return s == null ? "{}" : s;
+        }
+
+        @JavascriptInterface
+        public void saveMemory(String id, String pair, String json) {
+            try { Games.writeText(memFile(id, pair), json); } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void clearTranslatedFiles(String id) {
+            Games.deleteTree(new File(Games.trDir(MainActivity.this, id), "files"));
+        }
+
+        @JavascriptInterface
+        public boolean saveTranslated(String id, String rel, String content) {
+            try {
+                File root = new File(Games.trDir(MainActivity.this, id), "files");
+                Games.writeText(Archive.safe(root, rel.toLowerCase(Locale.ROOT)), content);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void setTrOn(String id, boolean on) {
+            getSharedPreferences("translations", MODE_PRIVATE).edit().putBoolean("on_" + id, on).apply();
+        }
+
+        @JavascriptInterface
+        public void setTrMeta(String id, String meta) {
+            getSharedPreferences("translations", MODE_PRIVATE).edit().putString("meta_" + id, meta).apply();
+        }
+
+        @JavascriptInterface
+        public String trState(String id) {
+            try {
+                String[] l = new File(Games.trDir(MainActivity.this, id), "files").list();
+                JSONObject o = new JSONObject();
+                o.put("has", l != null && l.length > 0);
+                o.put("on", Games.trOn(MainActivity.this, id));
+                o.put("meta", new JSONObject(getSharedPreferences("translations", MODE_PRIVATE).getString("meta_" + id, "{}")));
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void clearTranslation(String id) {
+            Games.deleteTree(new File(Games.trDir(MainActivity.this, id), "files"));
+            getSharedPreferences("translations", MODE_PRIVATE).edit().remove("on_" + id).remove("meta_" + id).apply();
+        }
+
         @JavascriptInterface
         public boolean hasStorage() { return Games.hasStorage(MainActivity.this); }
 

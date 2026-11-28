@@ -21,6 +21,7 @@ main{padding:8px 12px 40px;display:grid;gap:10px}
 .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
 .nm{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta{font-size:13px;color:var(--dim);margin-top:2px}
+.tag.tr{background:#5bd18b33;color:#9df0bf}
 .tag{display:inline-block;padding:1px 8px;border-radius:99px;background:#ffffff14;color:var(--ink);font-weight:600;font-size:12px;margin-right:6px}
 .acts{grid-column:1/-1;display:flex;gap:8px}
 .btn{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#ffffff0a;color:var(--ink);font:600 15px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
@@ -81,6 +82,10 @@ let games = [], delId = null;
 function status(t, err) { const s = $('#status'); s.textContent = t || ''; s.className = err ? 'err' : ''; }
 function load() { try { games = JSON.parse(A.listGames()); } catch (e) { games = []; } try { rgssOk = !!A.hasRgss(); rgssDirect = !!A.hasStorage(); } catch (e) { rgssOk = false; } render(); }
 
+function trTag(id) {
+  try { const t = JSON.parse(A.trState(id)); if (t.has && t.on) return '<span class="tag tr">перевод' + (t.meta && t.meta.tgt ? ': ' + esc(t.meta.tgt.toUpperCase()) : '') + '</span>'; } catch (e) {}
+  return '';
+}
 function render() {
   if (!games.length) {
     $('#list').innerHTML = '<div class="empty"><b>Игр пока нет</b>Нажмите «+» и выберите папку с игрой или архив. Игры MV и MZ запускаются, у всех остальных доступна галерея.</div>';
@@ -92,10 +97,11 @@ function render() {
     return `<div class="g">
       <div class="ic">${esc((g.name || '?').trim().charAt(0).toUpperCase())}${icon}</div>
       <div><div class="nm">${esc(g.name)}</div>
-      <div class="meta"><span class="tag">${esc(g.engine === '?' ? 'папка' : g.engine === 'HTML5' ? 'HTML5' : 'RPG Maker ' + g.engine)}</span>${g.external ? '<span class="tag">Загрузки</span>' : g.imported ? '<span class="tag">в приложении</span>' : ''}${esc(g.count || 0)} файлов</div></div>
+      <div class="meta"><span class="tag">${esc(g.engine === '?' ? 'папка' : g.engine === 'HTML5' ? 'HTML5' : 'RPG Maker ' + g.engine)}</span>${trTag(g.id)}${g.external ? '<span class="tag">Загрузки</span>' : g.imported ? '<span class="tag">в приложении</span>' : ''}${esc(g.count || 0)} файлов</div></div>
       <div class="acts">
         <button class="btn play" data-a="play" data-id="${esc(g.id)}" ${can ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Играть</button>
         <button class="btn" data-a="gal" data-id="${esc(g.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 5 5 3-3 5 5"/></svg>Галерея</button>
+        ${['MV', 'MZ'].includes(g.engine) ? `<button class="btn sm" data-a="tr" data-id="${esc(g.id)}" aria-label="Перевод"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h9M8.5 3v2M6 5c1 3.5 3.5 6 7 7.5M11 5c-1 4-3.5 7-7 8.5M13 20l4-9 4 9M14.4 17h5.2"/></svg></button>` : ''}
         <button class="btn sm" data-a="del" data-id="${esc(g.id)}" aria-label="Убрать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
       </div>
       ${can && RGSS.includes(g.engine) && !g.imported && !rgssDirect ? '<div class="note">При первом запуске игра скопируется во внутреннюю память приложения.</div>' : ''}
@@ -146,6 +152,7 @@ $('#list').addEventListener('click', e => {
     A.play(id);
   }
   else if (b.dataset.a === 'gal') location.href = 'gallery.html#' + id;
+  else if (b.dataset.a === 'tr') location.href = 'translate.html#' + id;
   else { delId = id; $('#sheetText').textContent = g && g.imported && !g.external ? `Удалить «${g.name}»? Распакованные файлы игры будут удалены из приложения (сохранения тоже).` : `Убрать «${g ? g.name : ''}» из списка? Файлы игры на телефоне не удаляются.`; $('#sheet').classList.add('show'); }
 });
 $('#no').onclick = () => $('#sheet').classList.remove('show');

@@ -55,6 +55,7 @@ dependencies {
         implementation project(':rgss')
     }
     implementation 'org.apache.commons:commons-compress:1.26.2'
+    implementation 'com.google.mlkit:translate:17.0.3'
     implementation 'org.tukaani:xz:1.9'
     implementation 'com.github.junrar:junrar:7.5.5'
 }

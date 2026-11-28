@@ -97,9 +97,61 @@ public final class Games {
         }
         saveList(c, b);
         synchronized (CACHE) { CACHE.remove(id); }
+        deleteTree(trDir(c, id));
+        c.getSharedPreferences("translations", Context.MODE_PRIVATE).edit().remove("on_" + id).remove("meta_" + id).apply();
     }
 
     /** Register a linked folder (Uri tree) or an imported folder (File). */
+    // ---------- Translations: stored apart from the game, served instead of the originals ----------
+
+    static File trDir(Context c, String id) {
+        return new File(new File(c.getFilesDir(), "translations"), id);
+    }
+
+    static boolean trOn(Context c, String id) {
+        return c.getSharedPreferences("translations", Context.MODE_PRIVATE).getBoolean("on_" + id, false);
+    }
+
+    /** The translated copy of a game file, if translation is on and the file was translated. */
+    static File translatedFile(Context c, String id, String rel) {
+        if (!trOn(c, id)) return null;
+        File f = new File(new File(trDir(c, id), "files"), rel.toLowerCase(Locale.ROOT));
+        return f.isFile() ? f : null;
+    }
+
+    static String dataJson(Context c, String id) throws Exception {
+        Index ix = index(c, id);
+        String pre = (ix.webRoot + "data/").toLowerCase(Locale.ROOT);
+        JSONArray a = new JSONArray();
+        for (String p : ix.paths) {
+            String l = p.toLowerCase(Locale.ROOT);
+            if (l.startsWith(pre) && l.endsWith(".json") && l.indexOf('/', pre.length()) < 0) a.put(p);
+        }
+        return a.toString();
+    }
+
+    static void writeText(File f, String text) throws IOException {
+        f.getParentFile().mkdirs();
+        java.io.OutputStream o = new java.io.FileOutputStream(f);
+        try { o.write(text.getBytes("UTF-8")); } finally { o.close(); }
+    }
+
+    static String readFile(File f) {
+        try {
+            if (!f.isFile()) return null;
+            InputStream in = new FileInputStream(f);
+            try {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] b = new byte[65536];
+                int n;
+                while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+                return new String(bo.toByteArray(), "UTF-8");
+            } finally { in.close(); }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** "All files access" (Android 11+) or legacy storage permission (Android 8-10). */
     static boolean hasStorage(Context c) {
         if (android.os.Build.VERSION.SDK_INT >= 30) return android.os.Environment.isExternalStorageManager();

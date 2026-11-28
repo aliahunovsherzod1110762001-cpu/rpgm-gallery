@@ -19,6 +19,7 @@ import android.webkit.WebViewClient;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.util.Locale;
 
@@ -65,6 +66,8 @@ public class GameActivity extends Activity {
                         if (!p.startsWith("/icon/")) report("Нет файла: " + p.substring(1));
                         return Games.notFound();
                     }
+                    File tf = Games.translatedFile(GameActivity.this, id, rel);
+                    if (tf != null) return Games.serve(GameActivity.this, tf, rel, -1, -1);
                     if (r.isForMainFrame() || p.equalsIgnoreCase("/index.html")) {
                         String html = Games.readText(GameActivity.this, f);
                         int h = html.toLowerCase(Locale.ROOT).indexOf("<head");

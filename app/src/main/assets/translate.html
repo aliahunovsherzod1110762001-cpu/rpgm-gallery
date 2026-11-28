@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Перевод игры</title>
+<style>
+:root{--bg:#1a1c22;--card:#242731;--line:#353948;--ink:#eef0f6;--dim:#9aa1b5;--gold:#ffd25a;--ok:#5bd18b;--bad:#ff8a8a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;padding:12px 12px 12px 6px;background:var(--bg)}
+header h1{flex:1;margin:0;font-size:20px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:48px;height:48px;border:0;border-radius:50%;background:transparent;color:var(--ink);display:grid;place-items:center}
+.ib svg{width:26px;height:26px}
+main{padding:4px 14px 40px;display:grid;gap:12px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}
+.card h2{margin:0;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+select,input[type=text],input[type=password]{width:100%;min-height:46px;font-size:16px;background:#14161b;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.eng{display:grid;gap:8px}
+.radio{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.radio input{margin-top:4px;width:20px;height:20px;accent-color:var(--gold)}
+.radio b{display:block}
+.radio span{font-size:13px;color:var(--dim)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--gold)}
+.chk small{display:block;color:var(--dim);font-size:13px}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:#ffffff0a;color:var(--ink);font:600 16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px}
+.btn.main{background:var(--gold);border-color:var(--gold);color:#1a1300}
+.btn.del{color:var(--bad)}
+.btn:disabled{opacity:.45}
+.safe{font-size:13px;color:var(--dim);line-height:1.5}
+.safe b{color:var(--ink)}
+.bar{height:10px;border-radius:99px;background:#14161b;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ffb347);transition:width .3s}
+#stage{font-size:15px}
+#log{font:12px/1.5 ui-monospace,monospace;color:var(--dim);max-height:180px;overflow:auto;white-space:pre-wrap}
+.state{display:flex;gap:10px;align-items:center;font-size:15px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--ok)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sw input{width:52px;height:28px;accent-color:var(--gold)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="back" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 id="title">Перевод игры</h1>
+</header>
+<main>
+  <div class="card" id="unsupported" hidden><h2>Перевод недоступен</h2><div class="safe" id="unsupText"></div></div>
+
+  <div class="card" id="stateCard" hidden>
+    <div class="state"><span class="dot" id="dot"></span><span id="stateText"></span></div>
+    <label class="sw"><span>Играть с переводом</span><input type="checkbox" id="trOn"></label>
+    <div class="row"><button class="btn main" id="play">Играть</button><button class="btn del" id="remove">Удалить перевод</button></div>
+  </div>
+
+  <div class="card" id="setup" hidden>
+    <h2>Языки</h2>
+    <div class="row">
+      <label class="f">Язык игры<select id="src">
+        <option value="ja">Японский</option><option value="en">Английский</option><option value="zh">Китайский</option>
+        <option value="ko">Корейский</option><option value="ru">Русский</option><option value="es">Испанский</option>
+        <option value="fr">Французский</option><option value="de">Немецкий</option><option value="pt">Португальский</option></select></label>
+      <label class="f">Перевести на<select id="tgt">
+        <option value="ru">Русский</option><option value="en">Английский</option><option value="uk">Украинский</option>
+        <option value="es">Испанский</option><option value="de">Немецкий</option><option value="fr">Французский</option>
+        <option value="pt">Португальский</option><option value="tr">Турецкий</option><option value="pl">Польский</option></select></label>
+    </div>
+    <h2>Переводчик</h2>
+    <div class="eng">
+      <label class="radio"><input type="radio" name="eng" value="mlkit" checked><div><b>Google ML Kit — бесплатно</b><span>Работает на телефоне. Первый раз скачает языковые модели (~30 МБ на язык), дальше без интернета.</span></div></label>
+      <label class="radio"><input type="radio" name="eng" value="deepl"><div><b>DeepL — качественнее</b><span>Нужен ключ API (бесплатный тариф: 500 000 символов в месяц на deepl.com). Нужен интернет.</span></div></label>
+      <label class="f" id="keyBox" hidden>Ключ DeepL API<input type="password" id="key" autocomplete="off" placeholder="xxxxxxxx-xxxx-...:fx"></label>
+    </div>
+    <h2>Что переводить</h2>
+    <label class="chk"><input type="checkbox" id="oDialog" checked><span>Диалоги и выборы<small>Сообщения, варианты ответов, имена говорящих, бегущий текст</small></span></label>
+    <label class="chk"><input type="checkbox" id="oDb" checked><span>Предметы, навыки, герои<small>Названия и описания из базы данных игры</small></span></label>
+    <label class="chk"><input type="checkbox" id="oSys" checked><span>Меню и системные термины<small>Команды меню, параметры, сообщения боя, названия карт</small></span></label>
+    <div class="safe"><b>Не трогается никогда:</b> скрипты, плагины и их команды, комментарии событий, заметки, имена файлов, переключатели и переменные. Коды вроде \C[2], \N[1], %1 сохраняются. Файлы игры не изменяются — перевод хранится отдельно и подставляется при запуске.</div>
+    <button class="btn main" id="start">Перевести игру</button>
+  </div>
+
+  <div class="card" id="run" hidden>
+    <div id="stage">Подготовка…</div>
+    <div class="bar"><i id="prog"></i></div>
+    <div id="log"></div>
+    <button class="btn" id="cancel">Остановить</button>
+  </div>
+</main>
+<script src="translate-core.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const A = window.Android;
+const id = decodeURIComponent(location.hash.slice(1));
+const LN = { ja: 'японского', en: 'английского', zh: 'китайского', ko: 'корейского', ru: 'русского', es: 'испанского', fr: 'французского', de: 'немецкого', pt: 'португальского', uk: 'украинского', tr: 'турецкого', pl: 'польского' };
+let game = null, stop = false, reqN = 0;
+const waits = {};
+
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function log(t) { const l = $('#log'); l.textContent += t + '\n'; l.scrollTop = 1e9; }
+function stage(t, p) { $('#stage').textContent = t; if (p != null) $('#prog').style.width = Math.round(p * 100) + '%'; }
+
+window.onTr = (rid, res, err) => { const w = waits[rid]; if (!w) return; delete waits[rid]; err ? w.rej(new Error(err)) : w.res(JSON.parse(res)); };
+function translateBatch(texts, src, tgt, eng, key) {
+  const rid = ++reqN;
+  return new Promise((res, rej) => { waits[rid] = { res, rej }; A.translate(rid, JSON.stringify(texts), src, tgt, eng, key || ''); });
+}
+
+function refreshState() {
+  let st = {}; try { st = JSON.parse(A.trState(id)); } catch (e) {}
+  $('#stateCard').hidden = !st.has;
+  if (st.has) {
+    $('#dot').classList.toggle('on', !!st.on);
+    $('#trOn').checked = !!st.on;
+    const m = st.meta || {};
+    $('#stateText').textContent = `Перевод готов${m.src && m.tgt ? ` (с ${LN[m.src] || m.src} на ${LN[m.tgt] || m.tgt})` : ''}${m.n ? ` · ${m.n} фраз` : ''} — ${st.on ? 'включён' : 'выключен'}`;
+    $('#start').textContent = 'Перевести заново / дополнить';
+  } else $('#start').textContent = 'Перевести игру';
+}
+
+function init() {
+  if (!A) { $('#unsupported').hidden = false; $('#unsupText').textContent = 'Эта страница работает только внутри приложения.'; return; }
+  try { game = JSON.parse(A.listGames()).find(g => g.id === id); } catch (e) {}
+  if (!game) { $('#unsupported').hidden = false; $('#unsupText').textContent = 'Игра не найдена.'; return; }
+  $('#title').textContent = 'Перевод: ' + game.name;
+  if (game.engine !== 'MV' && game.engine !== 'MZ') {
+    $('#unsupported').hidden = false;
+    $('#unsupText').textContent = game.engine === '?' ? 'В этой папке не найдена игра RPG Maker.' : `Переводчик пока работает с играми RPG Maker MV и MZ. Игры ${game.engine} хранят текст в другом формате — их поддержка будет позже.`;
+    return;
+  }
+  $('#setup').hidden = false;
+  const saved = JSON.parse(store('trPrefs') || '{}');
+  if (saved.src) $('#src').value = saved.src;
+  if (saved.tgt) $('#tgt').value = saved.tgt;
+  if (saved.eng) document.querySelector(`input[name=eng][value=${saved.eng}]`).checked = true;
+  $('#key').value = store('deeplKey') || '';
+  syncEng(); refreshState();
+}
+function eng() { return document.querySelector('input[name=eng]:checked').value; }
+function syncEng() { $('#keyBox').hidden = eng() !== 'deepl'; }
+document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('change', syncEng));
+
+$('#back').onclick = () => history.length > 1 ? history.back() : (location.href = 'home.html');
+window.onBack = () => { if (!$('#run').hidden) return true; return false; };
+$('#play').onclick = () => A.play(id);
+$('#trOn').onchange = e => { A.setTrOn(id, e.target.checked); refreshState(); };
+$('#remove').onclick = () => { if ($('#remove').dataset.sure) { A.clearTranslation(id); delete $('#remove').dataset.sure; $('#remove').textContent = 'Удалить перевод'; refreshState(); } else { $('#remove').dataset.sure = 1; $('#remove').textContent = 'Точно удалить?'; } };
+$('#cancel').onclick = () => { stop = true; $('#cancel').disabled = true; stage('Останавливаю… Уже переведённое сохранится.'); };
+
+$('#start').onclick = async () => {
+  const src = $('#src').value, tgt = $('#tgt').value, engine = eng(), key = $('#key').value.trim();
+  if (src === tgt) { alertBox('Язык игры и язык перевода совпадают.'); return; }
+  if (engine === 'deepl' && !key) { alertBox('Введите ключ DeepL API.'); return; }
+  const opt = { src, dialog: $('#oDialog').checked, database: $('#oDb').checked, system: $('#oSys').checked };
+  if (!opt.dialog && !opt.database && !opt.system) { alertBox('Выберите, что переводить.'); return; }
+  store('trPrefs', JSON.stringify({ src, tgt, eng: engine })); if (engine === 'deepl') store('deeplKey', key);
+  $('#setup').hidden = true; $('#stateCard').hidden = true; $('#run').hidden = false; $('#log').textContent = ''; stop = false; $('#cancel').disabled = false;
+  try { await run(src, tgt, engine, key, opt); }
+  catch (e) { stage('Ошибка: ' + e.message); log('Ошибка: ' + e.message); }
+  $('#cancel').hidden = true;
+  const back = document.createElement('button'); back.className = 'btn'; back.textContent = 'Готово';
+  back.onclick = () => { $('#run').hidden = true; $('#cancel').hidden = false; back.remove(); $('#setup').hidden = false; refreshState(); };
+  $('#run').appendChild(back);
+};
+function alertBox(t) { const s = $('#start'); const o = s.textContent; s.textContent = t; s.disabled = true; setTimeout(() => { s.textContent = o; s.disabled = false; }, 2200); }
+
+async function run(src, tgt, engine, key, opt) {
+  stage('Читаю файлы игры…', 0);
+  const paths = JSON.parse(A.listData(id)).filter(TR.wanted);
+  if (!paths.length) throw new Error('Не найдены файлы data/*.json');
+  const files = {};
+  for (let i = 0; i < paths.length; i++) {
+    const p = paths[i];
+    const r = await fetch('/g/' + encodeURIComponent(id) + '/' + p.split('/').map(encodeURIComponent).join('/'));
+    if (!r.ok) { log('Пропущен ' + p + ' (' + r.status + ')'); continue; }
+    try { files[p] = JSON.parse((await r.text()).replace(/^﻿/, '')); } catch (e) { log('Пропущен ' + p + ': не JSON'); }
+    if (i % 10 === 0) stage(`Читаю файлы игры… ${i + 1}/${paths.length}`, 0.05 * i / paths.length);
+  }
+  const segs = TR.collect(files, opt);
+  const memKey = src + '-' + tgt;
+  let mem = {}; try { mem = JSON.parse(A.loadMemory(id, memKey) || '{}'); } catch (e) {}
+  const todo = segs.filter(s => typeof mem[s] !== 'string');
+  log(`Файлов: ${Object.keys(files).length}, фраз: ${segs.length}, уже переведено ранее: ${segs.length - todo.length}`);
+  const size = engine === 'deepl' ? 40 : 20;
+  let since = 0, chars = 0;
+  async function pass(list, label, p0, p1) {
+    let done = 0;
+    for (let i = 0; i < list.length && !stop; i += size) {
+      const batch = list.slice(i, i + size);
+      let res, tries = 0;
+      for (;;) {
+        try { res = await translateBatch(batch, src, tgt, engine, key); break; }
+        catch (e) { if (++tries >= 3 || /ключ|лимит|поддерж|модель/i.test(e.message)) throw e; log('Повтор: ' + e.message); await new Promise(r => setTimeout(r, 1500 * tries)); }
+      }
+      batch.forEach((s, k) => { if (typeof res[k] === 'string' && res[k].trim()) mem[s] = res[k]; });
+      done += batch.length; since += batch.length; chars += batch.join('').length;
+      stage(`${label}: ${done} из ${list.length}`, p0 + (p1 - p0) * done / list.length);
+      if (since >= 200) { A.saveMemory(id, memKey, JSON.stringify(mem)); since = 0; }
+    }
+  }
+  if (todo.length && engine === 'mlkit') stage('Загружаю языковую модель (только в первый раз)…', 0.05);
+  await pass(todo, 'Перевожу фразы', 0.05, 0.8);
+  if (!stop) {
+    const need = TR.need(files, opt, mem);
+    if (need.length) { log(`В ${need.length} кусочках переводчик потерял коды — перевожу их по частям.`); await pass(need, 'Уточняю фразы с кодами', 0.8, 0.9); }
+  }
+  A.saveMemory(id, memKey, JSON.stringify(mem));
+  if (stop) log('Остановлено. Переведённое сохранено — нажмите «Перевести» снова, чтобы продолжить.');
+  stage('Собираю переведённые файлы…', 0.92);
+  const { out, report } = TR.apply(files, opt, mem);
+  A.clearTranslatedFiles(id);
+  Object.keys(out).forEach(p => A.saveTranslated(id, p, out[p]));
+  const n = segs.filter(s => typeof mem[s] === 'string').length;
+  A.setTrMeta(id, JSON.stringify({ src, tgt, n }));
+  A.setTrOn(id, true);
+  report.skipped.forEach(s => log('Файл оставлен без перевода (проверка не пройдена): ' + s));
+  stage(`${stop ? 'Частично готово' : 'Готово'}: переведено ${n} из ${segs.length} фраз, изменено файлов: ${report.files}. Перевод включён.`, 1);
+  log(`Сообщений перенесено по строкам: ${report.stats.blocks}. Переведено по частям: ${report.stats.fallback}. Символов отправлено: ${chars}.`);
+}
+init();
+}
+</script>
+</body>
+</html>
