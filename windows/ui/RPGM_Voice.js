@@ -16,11 +16,13 @@
  * @param choices
  * @param stop
  * @param perChar
+ * @param files
+ * @param fallback
  */
 (function () {
   'use strict';
-  var synth = window.speechSynthesis;
-  if (!synth || typeof SpeechSynthesisUtterance === 'undefined' || typeof Window_Message === 'undefined') return;
+  if (typeof Window_Message === 'undefined') return;
+  var synth = window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined' ? window.speechSynthesis : null;
 
   var P = {};
   try { P = PluginManager.parameters('RPGM_Voice') || {}; } catch (e) {}
@@ -28,21 +30,50 @@
   var cfg = {
     lang: String(P.lang || ''), voice: String(P.voice || ''),
     rate: num(P.rate, 1), pitch: num(P.pitch, 1), volume: num(P.volume, 1),
-    names: P.names !== 'false', choices: P.choices === 'true', stop: P.stop !== 'false', perChar: P.perChar !== 'false'
+    names: P.names !== 'false', choices: P.choices === 'true', stop: P.stop !== 'false', perChar: P.perChar !== 'false',
+    files: P.files === 'true', fallback: P.fallback !== 'false'
   };
   var on = true;
   try { on = localStorage.getItem('RPGM_Voice_off') !== '1'; } catch (e) {}
 
+  // Pre-rendered voice files (audio/voice/<fnv>.ogg) made by RPGM Translator.
+  function fnv(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  var have = {}, audio = null;
+  if (cfg.files) {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', 'audio/voice/index.json');
+      xhr.onload = function () { try { JSON.parse(xhr.responseText).forEach(function (k) { have[k] = 1; }); } catch (e) {} };
+      xhr.send();
+    } catch (e) {}
+  }
+  function stopAll() {
+    try { if (synth) synth.cancel(); } catch (e) {}
+    try { if (audio) { audio.pause(); audio = null; } } catch (e) {}
+  }
+  function playFile(key) {
+    stopAll();
+    try {
+      audio = new Audio('audio/voice/' + key + '.ogg');
+      audio.volume = Math.max(0, Math.min(1, cfg.volume));
+      var p = audio.play(); if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+
   var voice = null;
   function pickVoice() {
+    if (!synth) return;
     var vs = synth.getVoices() || [], i;
     voice = null;
     for (i = 0; i < vs.length && !voice; i++) if (vs[i].name === cfg.voice) voice = vs[i];
     if (cfg.lang) for (i = 0; i < vs.length && !voice; i++) if (vs[i].lang && vs[i].lang.toLowerCase().indexOf(cfg.lang.toLowerCase()) === 0) voice = vs[i];
   }
   pickVoice();
-  if (synth.addEventListener) synth.addEventListener('voiceschanged', pickVoice);
-  else synth.onvoiceschanged = pickVoice;
+  if (synth) { if (synth.addEventListener) synth.addEventListener('voiceschanged', pickVoice); else synth.onvoiceschanged = pickVoice; }
 
   function clean(win, text) {
     text = String(text || '');
@@ -64,7 +95,7 @@
 
   /** Each character (by name or face) gets its own voice / pitch; narration uses the main voice. */
   function castFor(who) {
-    if (!cfg.perChar || !who) return { voice: voice, pitch: cfg.pitch };
+    if (!cfg.perChar || !who || !synth) return { voice: voice, pitch: cfg.pitch };
     var h = hash(who), lang = (voice && voice.lang) || cfg.lang, pool = [];
     (synth.getVoices() || []).forEach(function (v) {
       if (lang && v.lang && v.lang.slice(0, 2).toLowerCase() === lang.slice(0, 2).toLowerCase() && v.localService !== false) pool.push(v);
@@ -75,9 +106,9 @@
   }
 
   function say(text, queue, who) {
-    if (!on || !text) return;
+    if (!on || !text || !synth) return;
     try {
-      if (!queue) synth.cancel();
+      if (!queue) stopAll();
       var u = new SpeechSynthesisUtterance(text), c = castFor(who);
       if (c.voice) { u.voice = c.voice; u.lang = c.voice.lang; } else if (cfg.lang) u.lang = cfg.lang;
       u.rate = cfg.rate; u.pitch = c.pitch; u.volume = cfg.volume;
@@ -89,7 +120,9 @@
   Window_Message.prototype.startMessage = function () {
     _start.apply(this, arguments);
     try {
-      var s = clean(this, $gameMessage.allText());
+      var raw = $gameMessage.allText();
+      if (on && cfg.files) { var k = fnv(raw); if (have[k]) { playFile(k); return; } if (!cfg.fallback) { stopAll(); return; } }
+      var s = clean(this, raw);
       var name = $gameMessage.speakerName ? clean(this, $gameMessage.speakerName()) : '';
       var face = $gameMessage.faceName ? $gameMessage.faceName() + '#' + $gameMessage.faceIndex() : '';
       var who = name || face;
@@ -105,7 +138,7 @@
 
   var _term = Window_Message.prototype.terminateMessage;
   Window_Message.prototype.terminateMessage = function () {
-    if (cfg.stop) { try { synth.cancel(); } catch (e) {} }
+    if (cfg.stop) stopAll();
     return _term.apply(this, arguments);
   };
 
@@ -137,7 +170,7 @@
     if (e.keyCode !== 118) return; // F7
     on = !on;
     try { localStorage.setItem('RPGM_Voice_off', on ? '0' : '1'); } catch (er) {}
-    if (!on) { try { synth.cancel(); } catch (er) {} }
+    if (!on) stopAll();
     showToast(on ? 'Озвучка: включена (F7)' : 'Озвучка: выключена (F7)');
   });
 })();

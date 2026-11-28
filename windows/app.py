@@ -7,6 +7,7 @@ from pathlib import Path
 
 import core
 import engines
+import voices
 
 try:
     import webview
@@ -80,6 +81,55 @@ class Api:
 
     def remove_voice(self, path):
         return core.remove_voice(path)
+
+    # ---- neural voices (pre-rendered) ----
+    _tts_stop = False
+
+    def _cast_file(self, path):
+        import hashlib
+        h = hashlib.sha1(str(Path(path).resolve()).lower().encode()).hexdigest()[:16]
+        return core.app_dir() / "voices" / f"{h}.json"
+
+    def tts_voices(self, engine, lang, key=""):
+        return voices.list_voices(engine, lang, key)
+
+    def tts_cast(self, path):
+        info = voices.extract(path)
+        saved = _load(self._cast_file(path), {})
+        sp = sorted(info["speakers"].items(), key=lambda kv: (kv[0] != "", -kv[1]))
+        return {"speakers": [{"name": k, "lines": v} for k, v in sp], "dynamic": info["dynamic"],
+                "total": len(info["lines"]), "saved": saved}
+
+    def tts_save(self, path, cfg):
+        f = self._cast_file(path)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        _save(f, cfg)
+        return True
+
+    def tts_preview(self, engine, voice, text, rate, key=""):
+        return voices.preview(engine, voice, text, float(rate), key)
+
+    def tts_stop(self):
+        Api._tts_stop = True
+        return True
+
+    def tts_generate(self, path, engine, narrator, cast, rate, key, params):
+        Api._tts_stop = False
+
+        def progress(msg, frac=None):
+            if self.window:
+                self.window.evaluate_js("window.onVoiceProgress && onVoiceProgress(%s, %s)" % (json.dumps(msg), json.dumps(frac)))
+        r = voices.generate(path, engine, narrator, cast or {}, float(rate), key, progress, lambda: Api._tts_stop)
+        params = dict(params or {})
+        params.update({"files": "true"})
+        src = (HERE / "ui" / "RPGM_Voice.js").read_text("utf-8")
+        core.install_voice(path, src, params)
+        r["stopped"] = Api._tts_stop
+        return r
+
+    def tts_remove_files(self, path):
+        voices.remove_files(path)
+        return True
 
     # ---- translation ----
     def translate(self, texts, src, tgt, engine, key=""):

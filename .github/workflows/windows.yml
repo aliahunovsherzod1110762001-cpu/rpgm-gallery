@@ -44,6 +44,7 @@ jobs:
             --icon windows/icon.ico --add-data "windows/ui;ui" \
             --paths windows --hidden-import clr \
             --collect-all webview --collect-all ctranslate2 --collect-all sentencepiece \
+            --collect-all piper --collect-all onnxruntime --collect-all soundfile --collect-all edge_tts --collect-all certifi \
             windows/app.py
           ls -la dist
 

@@ -125,9 +125,17 @@ td textarea.dirty{border-color:var(--gold)}
       </div>
       <div class="card" id="voiceCard">
         <div class="head"><h2 style="margin:0;font-size:17px;flex:1">🔊 Озвучка во время игры</h2><span class="tag" id="vState">выключена</span></div>
-        <div class="note" style="margin-top:4px">Реплики персонажей читаются вслух голосами Windows — бесплатно и без интернета. В игре <b>F7</b> включает и выключает озвучку.</div>
+        <div class="note" style="margin-top:4px">Реплики персонажей звучат во время игры. В игре <b>F7</b> включает и выключает озвучку.</div>
         <div class="grid" style="margin-top:12px">
-          <label class="f">Голос<select id="vVoice"></select></label>
+          <label class="f">Синтезатор речи<select id="vEng">
+            <option value="windows">Голоса Windows — в реальном времени, офлайн</option>
+            <option value="edge">Microsoft Edge — нейросетевые, бесплатно (интернет)</option>
+            <option value="piper">Piper — нейросеть офлайн, бесплатно</option>
+            <option value="eleven">ElevenLabs — лучшее качество, по ключу</option></select></label>
+          <label class="f" id="vKeyBox" hidden>Ключ ElevenLabs<input type="password" id="vKey" placeholder="sk_…"></label>
+        </div>
+        <div class="grid" style="margin-top:12px">
+          <label class="f"><span id="vVoiceL">Голос</span><select id="vVoice"></select></label>
           <label class="f">Скорость: <span id="vRateT">1.0</span><input type="range" id="vRate" min="0.5" max="2" step="0.1" value="1"></label>
           <label class="f">Громкость: <span id="vVolT">100%</span><input type="range" id="vVol" min="0.1" max="1" step="0.1" value="1"></label>
         </div>
@@ -137,11 +145,17 @@ td textarea.dirty{border-color:var(--gold)}
           <label class="chk"><input type="checkbox" id="vChoices">Читать варианты выбора</label>
           <label class="chk"><input type="checkbox" id="vStop" checked>Останавливать при пролистывании</label>
         </div>
+        <div id="castBox" hidden>
+          <div class="note" style="margin:12px 0 6px"><b>Голоса персонажей.</b> Программа нашла говорящих в игре и назначила им разные голоса — можно поменять любой. <span id="castInfo"></span></div>
+          <table><tbody id="castRows"></tbody></table>
+        </div>
         <div class="btns">
           <button class="btn" id="vTest">▶ Проверить голос</button>
+          <button class="btn main" id="vGen" hidden>🎙 Озвучить игру</button>
           <button class="btn main" id="vInstall">Включить озвучку в игре</button>
           <button class="btn del" id="vRemove" hidden>Убрать озвучку</button>
         </div>
+        <div id="vRun" hidden><div class="bar"><i id="vProg"></i></div><div class="note" id="vStage"></div><button class="btn" id="vStop">Остановить</button></div>
         <div class="note" id="vHint"></div>
       </div>
       <div class="card" id="run" hidden>
@@ -180,7 +194,7 @@ function eng() { return document.querySelector('input[name=eng]:checked').value;
 function syncEng() { $('#keyBox').hidden = eng() !== 'deepl'; }
 document.querySelectorAll('input[name=eng]').forEach(r => r.addEventListener('change', () => { syncEng(); saveSettings(); }));
 ['src', 'tgt', 'key'].forEach(id => $('#' + id).addEventListener('change', saveSettings));
-function saveSettings() { api && api.set_settings({ src: $('#src').value, tgt: $('#tgt').value, eng: eng(), key: $('#key').value.trim() }); }
+function saveSettings() { api && api.set_settings({ src: $('#src').value, tgt: $('#tgt').value, eng: eng(), key: $('#key').value.trim(), vEng: $('#vEng').value, vKey: $('#vKey').value.trim() }); }
 
 async function loadRecent() {
   const rec = await api.recent();
@@ -215,7 +229,7 @@ async function openGame(p) {
   const raw = await api.read_data(g.path); files = {};
   for (const k in raw) { try { files[k] = JSON.parse(raw[k]); } catch (e) {} }
   const lang = detectLang(files); $('#src').value = lang;
-  refreshVoice();
+  refreshVoice(); syncVEng();
   $('#gLang').textContent = 'язык: ' + $('#src').selectedOptions[0].textContent.toLowerCase();
   showTab('tr');
 }
@@ -311,6 +325,7 @@ function vParams() {
     names: String($('#vNames').checked), choices: String($('#vChoices').checked), stop: String($('#vStop').checked), perChar: String($('#vPer').checked) };
 }
 $('#vTest').onclick = () => {
+  if (vEng() !== 'windows') { preview($('#vVoice').value, $('#vTest')); return; }
   if (!synth) return; synth.cancel();
   const v = voices.find(x => x.name === $('#vVoice').value);
   const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[(v ? v.lang : $('#tgt').value).slice(0, 2)] || 'Hello!';
@@ -324,6 +339,7 @@ async function refreshVoice() {
   $('#vInstall').disabled = false;
   $('#vState').textContent = st.installed ? 'включена в игре' : 'выключена'; $('#vState').className = 'tag' + (st.installed ? ' ok' : '');
   $('#vInstall').textContent = st.installed ? 'Сохранить настройки озвучки' : 'Включить озвучку в игре';
+  if (st.installed && st.params && st.params.files === 'true') $('#vState').textContent = 'озвучена нейросетью';
   $('#vRemove').hidden = !st.installed;
   const p = st.params || {};
   if (p.voice) $('#vVoice').value = p.voice;
@@ -338,7 +354,79 @@ $('#vInstall').onclick = async () => {
   try { await api.install_voice(game.path, vParams()); await refreshVoice(); $('#vHint').textContent = 'Готово. Запустите игру — реплики будут озвучиваться. F7 — вкл/выкл.'; }
   catch (e) { $('#vHint').textContent = 'Ошибка: ' + (e.message || e); }
 };
-$('#vRemove').onclick = async () => { await api.remove_voice(game.path); refreshVoice(); };
+$('#vRemove').onclick = async () => { await api.remove_voice(game.path); await api.tts_remove_files(game.path); refreshVoice(); };
+
+/* ---------- neural voices ---------- */
+let vlist = [], cast = {}, castSpeakers = [];
+const vEng = () => $('#vEng').value;
+function voiceLang() { return (game && game.hasBackup ? $('#tgt').value : $('#src').value) || 'ru'; }
+function syncVEng() {
+  const e = vEng(), neural = e !== 'windows';
+  $('#vKeyBox').hidden = e !== 'eleven';
+  $('#castBox').hidden = !neural; $('#vGen').hidden = !neural;
+  $('#vInstall').hidden = neural; $('#vPer').closest('label').hidden = neural;
+  $('#vVoiceL').textContent = neural ? 'Голос рассказчика (по умолчанию)' : 'Голос';
+  if (neural) loadNeural(); else listVoices();
+}
+async function loadNeural() {
+  const e = vEng();
+  if (e === 'eleven' && !$('#vKey').value.trim()) { $('#vVoice').innerHTML = '<option value="">Введите ключ ElevenLabs</option>'; return; }
+  $('#vVoice').innerHTML = '<option value="">Загружаю голоса…</option>'; $('#vHint').textContent = '';
+  try { vlist = await api.tts_voices(e, voiceLang().slice(0, 2), $('#vKey').value.trim()); }
+  catch (er) { vlist = []; $('#vHint').textContent = 'Не удалось загрузить голоса: ' + (er.message || er); }
+  if (vEng() !== e) return;
+  const opt = vlist.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
+  $('#vVoice').innerHTML = opt || '<option value="">Нет голосов для этого языка</option>';
+  const saved = await api.tts_cast(game.path).catch(() => null);
+  castSpeakers = saved ? saved.speakers : [];
+  const sv = (saved && saved.saved && saved.saved.engine === e) ? saved.saved : {};
+  if (sv.narrator && vlist.some(v => v.id === sv.narrator)) $('#vVoice').value = sv.narrator;
+  cast = {};
+  castSpeakers.forEach((sp, i) => {
+    if (!sp.name) return;
+    cast[sp.name] = (sv.cast && sv.cast[sp.name] && vlist.some(v => v.id === sv.cast[sp.name])) ? sv.cast[sp.name] : (vlist.length ? vlist[(hashStr(sp.name)) % vlist.length].id : '');
+  });
+  $('#castInfo').textContent = saved ? `Реплик: ${saved.total}${saved.dynamic ? `, ещё ${saved.dynamic} с числами из игры прочитает голос Windows` : ''}.` : '';
+  renderCast();
+  if (e === 'piper') $('#vHint').textContent = 'Piper скачает выбранные голоса один раз (~60 МБ каждый), дальше работает без интернета.';
+  if (e === 'edge') $('#vHint').textContent = 'Нейросетевые голоса Microsoft Edge: бесплатно, интернет нужен только при озвучке. Игра потом звучит без программы.';
+}
+function hashStr(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+function renderCast() {
+  const sel = cur => vlist.map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+  const rows = castSpeakers.filter(s => s.name).slice(0, 60);
+  $('#castRows').innerHTML = rows.length ? rows.map(s => `<tr><td class="s">${esc(s.name.includes('#') ? 'Портрет ' + s.name.replace('#', ' №') : s.name)}<br><small style="color:var(--dim)">реплик: ${s.lines}</small></td><td><div style="display:flex;gap:6px"><select data-sp="${esc(s.name)}">${sel(cast[s.name])}</select><button class="btn" data-play="${esc(s.name)}" title="Прослушать">▶</button></div></td></tr>`).join('')
+    : '<tr><td class="s">Говорящие не определены — все реплики прочитает голос рассказчика.</td></tr>';
+}
+$('#castRows').addEventListener('change', e => { const s = e.target.closest('select[data-sp]'); if (s) cast[s.dataset.sp] = s.value; saveCast(); });
+$('#castRows').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) preview(cast[b.dataset.play], b); });
+function saveCast() { if (game) api.tts_save(game.path, { engine: vEng(), narrator: $('#vVoice').value, cast }); }
+$('#vVoice').addEventListener('change', () => { if (vEng() !== 'windows') saveCast(); });
+$('#vEng').addEventListener('change', () => { syncVEng(); saveSettings(); });
+$('#vKey').addEventListener('change', () => { saveSettings(); if (vEng() === 'eleven') loadNeural(); });
+let player = null;
+async function preview(voiceId, btn) {
+  if (!voiceId) return;
+  const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', ja: 'こんにちは！キャラクターの声はこうなります。', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[voiceLang().slice(0, 2)] || 'Hello!';
+  const old = btn.textContent; btn.textContent = '…'; btn.disabled = true;
+  try { const url = await api.tts_preview(vEng(), voiceId, sample, $('#vRate').value, $('#vKey').value.trim()); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
+  catch (er) { $('#vHint').textContent = 'Ошибка: ' + (er.message || er); }
+  btn.textContent = old; btn.disabled = false;
+}
+window.onVoiceProgress = (msg, frac) => { $('#vStage').textContent = msg; if (frac != null) $('#vProg').style.width = Math.round(frac * 100) + '%'; };
+$('#vStop').onclick = () => { api.tts_stop(); $('#vStage').textContent = 'Останавливаю… готовые файлы сохранятся.'; };
+$('#vGen').onclick = async () => {
+  if (!game || !$('#vVoice').value) return;
+  saveCast();
+  $('#vRun').hidden = false; $('#vGen').disabled = true; $('#vProg').style.width = '0';
+  $('#vStage').textContent = 'Готовлю реплики…';
+  try {
+    const r = await api.tts_generate(game.path, vEng(), $('#vVoice').value, cast, $('#vRate').value, $('#vKey').value.trim(), vParams());
+    $('#vHint').textContent = `${r.stopped ? 'Остановлено' : 'Готово'}: озвучено реплик ${r.ready} из ${r.lines} (новых ${r.made}, уже было ${r.reused}).` + (r.errors.length ? ' Ошибки: ' + r.errors.slice(0, 3).join('; ') : '') + ' Запускайте игру — F7 вкл/выкл.';
+    refreshVoice();
+  } catch (er) { $('#vHint').textContent = 'Ошибка: ' + (er.message || er); }
+  $('#vRun').hidden = true; $('#vGen').disabled = false;
+};
 
 /* ---------- editor ---------- */
 let page = 0, view = [], dirty = false;
@@ -395,6 +483,8 @@ ready(async () => {
   if (st.tgt) $('#tgt').value = st.tgt;
   if (st.eng) { const r = document.querySelector(`input[name=eng][value=${st.eng}]`); if (r) r.checked = true; }
   if (st.key) $('#key').value = st.key;
+  if (st.vEng) $('#vEng').value = st.vEng;
+  if (st.vKey) $('#vKey').value = st.vKey;
   syncEng(); loadRecent();
 });
 }
