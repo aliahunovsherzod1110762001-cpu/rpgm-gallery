@@ -14,12 +14,15 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import audiofx
 import core
+import silero
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RPGM-Translator"
 VOICE_DIR = ("audio", "voice")
@@ -57,10 +60,11 @@ def speakable(text: str, actors: dict, currency: str = "") -> str:
     t = re.sub(r"\\.", "", t)
     t = re.sub(r"<[^<>]{1,40}>", "", t)
     t = re.sub(r"[「」『』【】]", " ", t)
-    return re.sub(r"\s+", " ", t).strip()
+    lines = [re.sub(r"\s+", " ", l).strip() for l in t.split("\n")]
+    return "\n".join(l for l in lines if l)
 
 
-PREFIX = re.compile(r"^([^:：「」。、.!?]{1,24})[:：]\s*")
+PREFIX = re.compile(r"^([^:：「」。、.!?\n]{1,24})[:：]\s*")
 
 
 def extract(web_path: str) -> dict:
@@ -172,6 +176,18 @@ def _to_ogg(src: str, dst: Path):
     os.replace(tmp, dst)
 
 
+def _read(path):
+    import soundfile as sf
+    x, sr = sf.read(path, dtype="float32")
+    return audiofx.mono(x), sr
+
+
+def _tmp(suffix):
+    fd, p = tempfile.mkstemp(suffix=suffix)
+    os.close(fd)
+    return p
+
+
 # Microsoft Edge neural voices
 def edge_voices(lang):
     import edge_tts
@@ -181,14 +197,14 @@ def edge_voices(lang):
     return sorted(out, key=lambda v: v["id"])
 
 
-def edge_synth(text, voice, rate, out: Path):
+def edge_raw(text, voice, rate, pitch):
     import edge_tts
     pct = int(round((rate - 1) * 100))
-    fd, tmp = tempfile.mkstemp(suffix=".mp3")
-    os.close(fd)
+    hz = int(round((pitch - 1) * 100))
+    tmp = _tmp(".mp3")
     try:
-        asyncio.run(edge_tts.Communicate(text, voice, rate=f"{pct:+d}%").save(tmp))
-        _to_ogg(tmp, out)
+        asyncio.run(edge_tts.Communicate(text, voice, rate=f"{pct:+d}%", pitch=f"{hz:+d}Hz").save(tmp))
+        return _read(tmp)
     finally:
         os.unlink(tmp)
 
@@ -250,17 +266,104 @@ def _piper_load(voice_id, progress=None):
         return _piper[voice_id]
 
 
-def piper_synth(text, voice_id, rate, out: Path, progress=None):
+def piper_raw(text, voice_id, rate, pitch, progress=None):
     from piper import SynthesisConfig
     v = _piper_load(voice_id, progress)
-    fd, tmp = tempfile.mkstemp(suffix=".wav")
-    os.close(fd)
+    tmp = _tmp(".wav")
     try:
+        # pitch: speak slower by ×pitch, then resample shorter → same tempo, higher voice
         with wave.open(tmp, "wb") as w:
-            v.synthesize_wav(text, w, syn_config=SynthesisConfig(length_scale=1.0 / max(0.3, rate)))
-        _to_ogg(tmp, out)
+            v.synthesize_wav(text, w, syn_config=SynthesisConfig(length_scale=pitch / max(0.3, rate)))
+        x, sr = _read(tmp)
     finally:
         os.unlink(tmp)
+    if abs(pitch - 1) >= 0.02:
+        x = audiofx.resample(x, 1.0 / pitch)
+    return x, sr
+
+
+# Silero (offline, best free Russian)
+def silero_voices(lang):
+    if lang.lower()[:2] != "ru":
+        return []
+    sp, real = silero.speakers()
+    if any(s.startswith("ru_") for s in sp):
+        sp = [s for s in sp if s.startswith("ru_")]
+    tail = "" if silero.installed() else " — нужно скачать ~300 МБ один раз"
+    return [{"id": s, "name": s.replace("ru_", "").capitalize() + tail, "lang": "ru-RU"} for s in sp]
+
+
+def silero_raw(text, voice, rate, pitch, progress=None):
+    tmp = _tmp(".wav")
+    try:
+        silero.synth(text, voice, tmp, progress)
+        x, sr = _read(tmp)
+    finally:
+        os.unlink(tmp)
+    return audiofx.shape(x, sr, rate, pitch), sr
+
+
+# Google Translate voice (online, no key)
+GOOGLE_LANGS = {"ru": "Русский", "en": "Английский", "uk": "Украинский", "ja": "Японский", "zh": "Китайский",
+                "ko": "Корейский", "de": "Немецкий", "fr": "Французский", "es": "Испанский", "it": "Итальянский",
+                "pt": "Португальский", "pl": "Польский", "tr": "Турецкий", "uz": "Узбекский", "kk": "Казахский",
+                "id": "Индонезийский", "vi": "Вьетнамский", "th": "Тайский", "ar": "Арабский"}
+
+
+def google_voices(lang):
+    l = lang.lower()[:2]
+    name = GOOGLE_LANGS.get(l, l)
+    return [{"id": l, "name": f"Google — {name}", "lang": l}]
+
+
+def _google_chunks(text, n=180):
+    words, cur, out = re.split(r"(\s+)", text), "", []
+    for w in words:
+        if len(cur) + len(w) > n and cur.strip():
+            out.append(cur.strip())
+            cur = ""
+        while len(w) > n:
+            out.append(w[:n])
+            w = w[n:]
+        cur += w
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+
+
+def _google_mp3(text, lang):
+    q = urllib.parse.quote(text)
+    try:
+        return _http(f"https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl={lang}&q={q}&total=1&idx=0&textlen={len(text)}",
+                     headers={"Referer": "https://translate.google.com/"}, timeout=30)
+    except Exception:
+        pass
+    req = json.dumps([[["jQ1olc", json.dumps([text, lang, None, "null"]), None, "generic"]]], separators=(",", ":"))
+    body = ("f.req=" + urllib.parse.quote(req) + "&").encode()
+    try:
+        r = _http("https://translate.google.com/_/TranslateWebserverUi/data/batchexecute", body,
+                  {"Content-Type": "application/x-www-form-urlencoded;charset=utf-8"}, 30).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Google ответил {e.code}" + (" — слишком много запросов" if e.code == 429 else ""))
+    m = re.search(r'jQ1olc","\[\\"(.*?)\\"', r)
+    if not m:
+        raise RuntimeError("Google не вернул звук")
+    return base64.b64decode(m.group(1))
+
+
+def google_raw(text, lang, rate, pitch):
+    parts, sr = [], 24000
+    for ch in _google_chunks(text):
+        tmp = _tmp(".mp3")
+        try:
+            Path(tmp).write_bytes(_google_mp3(ch, lang))
+            x, sr = _read(tmp)
+        finally:
+            os.unlink(tmp)
+        parts.append(x)
+    import numpy as np
+    x = np.concatenate(parts) if parts else np.zeros(1, np.float32)
+    return audiofx.shape(x, sr, rate, pitch), sr
 
 
 # ElevenLabs (API key)
@@ -271,22 +374,23 @@ def eleven_voices(key):
     return [{"id": v["voice_id"], "name": v["name"] + (" (" + ", ".join(str(x) for x in (v.get("labels") or {}).values()) + ")" if v.get("labels") else ""), "lang": ""} for v in d.get("voices", [])]
 
 
-def eleven_synth(text, voice, rate, out: Path, key):
+def eleven_raw(text, voice, rate, pitch, key):
+    sp = max(0.7, min(1.2, rate))
     body = json.dumps({"text": text, "model_id": "eleven_multilingual_v2",
-                       "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "speed": max(0.7, min(1.2, rate))}}).encode()
+                       "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "speed": sp}}).encode()
     try:
         mp3 = _http(f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128", body,
                     {"xi-api-key": key.strip(), "Content-Type": "application/json", "Accept": "audio/mpeg"}, 120)
     except urllib.error.HTTPError as e:
         why = {401: " — неверный ключ", 402: " — закончились символы на счёте", 429: " — слишком много запросов"}.get(e.code, "")
         raise RuntimeError(f"ElevenLabs ответил {e.code}{why}")
-    fd, tmp = tempfile.mkstemp(suffix=".mp3")
-    os.close(fd)
+    tmp = _tmp(".mp3")
     try:
         Path(tmp).write_bytes(mp3)
-        _to_ogg(tmp, out)
+        x, sr = _read(tmp)
     finally:
         os.unlink(tmp)
+    return audiofx.shape(x, sr, rate / sp, pitch), sr
 
 
 def prepare(engine, voice, progress=None):
@@ -294,14 +398,11 @@ def prepare(engine, voice, progress=None):
     if engine == "piper":
         _piper_load(voice, progress)
         return {"ok": True, "message": "Голос готов"}
-    if engine == "edge":
-        fd, tmp = tempfile.mkstemp(suffix=".ogg")
-        os.close(fd)
-        try:
-            edge_synth("Проверка.", voice, 1.0, Path(tmp))
-        finally:
-            os.unlink(tmp)
-        return {"ok": True, "message": "Голос Edge доступен"}
+    if engine == "silero":
+        return silero.prepare(progress)
+    if engine in ("edge", "google"):
+        raw(engine, voice, "Проверка." if engine == "edge" or voice == "ru" else "Test.", 1.0, 1.0)
+        return {"ok": True, "message": "Голос " + ("Edge" if engine == "edge" else "Google") + " доступен"}
     return {"ok": True}
 
 
@@ -310,27 +411,59 @@ def list_voices(engine, lang, key=""):
         return edge_voices(lang)
     if engine == "piper":
         return piper_voices(lang)
+    if engine == "silero":
+        return silero_voices(lang)
+    if engine == "google":
+        return google_voices(lang)
     if engine == "eleven":
         return eleven_voices(key)
     return []
 
 
-def synth(engine, voice, text, rate, out: Path, key="", progress=None):
+def raw(engine, voice, text, rate, pitch, key="", progress=None):
     if engine == "edge":
-        return edge_synth(text, voice, rate, out)
+        return edge_raw(text, voice, rate, pitch)
     if engine == "piper":
-        return piper_synth(text, voice, rate, out, progress)
+        return piper_raw(text, voice, rate, pitch, progress)
+    if engine == "silero":
+        return silero_raw(text, voice, rate, pitch, progress)
+    if engine == "google":
+        return google_raw(text, voice, rate, pitch)
     if engine == "eleven":
-        return eleven_synth(text, voice, rate, out, key)
+        return eleven_raw(text, voice, rate, pitch, key)
     raise RuntimeError("Неизвестный синтезатор")
 
 
-def preview(engine, voice, text, rate, key=""):
+def synth(engine, voice, text, rate, out: Path, key="", progress=None, pitch=1.0, pauses=None):
+    """Synthesizes text (with optional pauses between lines / sentences) into an OGG file."""
+    import numpy as np
+    import soundfile as sf
+    p = pauses or {}
+    segs = audiofx.segments(text, int(p.get("line", 0) or 0), int(p.get("sent", 0) or 0))
+    pieces, sr = [], None
+    for t, gap in segs:
+        x, s = raw(engine, voice, t, float(rate), float(pitch), key, progress)
+        if sr is None:
+            sr = s
+        elif s != sr:
+            x = audiofx.resample(x, sr / s)
+        if len(segs) > 1:
+            x = audiofx.trim(x)
+        pieces.append(x)
+        if gap:
+            pieces.append(audiofx.silence(sr, gap))
+    y = np.clip(np.concatenate(pieces), -1, 1)
+    out = Path(out)
+    tmp = out.with_suffix(".tmp.ogg")
+    sf.write(str(tmp), y, sr, format="OGG", subtype="VORBIS")
+    os.replace(tmp, out)
+
+
+def preview(engine, voice, text, rate, key="", pitch=1.0, pauses=None):
     """Returns a data: URL with an OGG sample, for the app's ▶ button."""
-    fd, tmp = tempfile.mkstemp(suffix=".ogg")
-    os.close(fd)
+    tmp = _tmp(".ogg")
     try:
-        synth(engine, voice, text, rate, Path(tmp), key)
+        synth(engine, voice, text, rate, Path(tmp), key, None, pitch, pauses)
         return "data:audio/ogg;base64," + base64.b64encode(Path(tmp).read_bytes()).decode()
     finally:
         os.unlink(tmp)
@@ -342,7 +475,7 @@ def voice_dir(web_path) -> Path:
     return Path(web_path).joinpath(*VOICE_DIR)
 
 
-def generate(web_path, engine, narrator, cast, rate, key="", progress=None, should_stop=lambda: False):
+def generate(web_path, engine, narrator, cast, rate, key="", progress=None, should_stop=lambda: False, pitch=1.0, pauses=None):
     """cast: {speaker: voice_id}. Returns counts. Existing identical files are reused."""
     info = extract(web_path)
     out_dir = voice_dir(web_path)
@@ -355,7 +488,10 @@ def generate(web_path, engine, narrator, cast, rate, key="", progress=None, shou
     jobs = []
     for ln in info["lines"]:
         v = cast.get(ln["speaker"]) or narrator
-        sig = fnv(f"{engine}|{v}|{rate}|{ln['text']}")
+        flat = re.sub(r"\s+", " ", ln["text"]).strip()
+        extra = "" if (abs(pitch - 1) < 0.01 and not (pauses or {}).get("line") and not (pauses or {}).get("sent")) \
+            else f"|p{pitch}|{(pauses or {}).get('line', 0)}|{(pauses or {}).get('sent', 0)}"
+        sig = fnv(f"{engine}|{v}|{rate}|{flat}{extra}")
         f = out_dir / (ln["key"] + ".ogg")
         if meta.get(ln["key"]) == sig and f.is_file():
             continue
@@ -374,7 +510,7 @@ def generate(web_path, engine, narrator, cast, rate, key="", progress=None, shou
             if should_stop() or state["fatal"]:
                 return
             try:
-                synth(engine, v, ln["text"], rate, f, key, progress)
+                synth(engine, v, ln["text"], rate, f, key, progress, pitch, pauses)
                 with lock:
                     meta[ln["key"]] = sig
                     state["fails_in_row"] = 0
@@ -403,7 +539,7 @@ def generate(web_path, engine, narrator, cast, rate, key="", progress=None, shou
                 progress("Сервис ограничил запросы — пауза 30 секунд, потом продолжу сам…", None)
             time.sleep(30)
 
-    workers = {"edge": 3, "eleven": 2}.get(engine, 1)
+    workers = {"edge": 3, "eleven": 2, "google": 2}.get(engine, 1)
     with ThreadPoolExecutor(max_workers=workers) as ex:
         list(ex.map(work, jobs))
     # index of available keys (the plugin loads it once)

@@ -18,6 +18,9 @@
  * @param perChar
  * @param files
  * @param fallback
+ * @param delay
+ * @param linePause
+ * @param sentPause
  */
 (function () {
   'use strict';
@@ -31,8 +34,11 @@
     lang: String(P.lang || ''), voice: String(P.voice || ''),
     rate: num(P.rate, 1), pitch: num(P.pitch, 1), volume: num(P.volume, 1),
     names: P.names !== 'false', choices: P.choices === 'true', stop: P.stop !== 'false', perChar: P.perChar !== 'false',
-    files: P.files === 'true', fallback: P.fallback !== 'false'
+    files: P.files === 'true', fallback: P.fallback !== 'false',
+    delay: num(P.delay, 0), linePause: num(P.linePause, 0), sentPause: num(P.sentPause, 0)
   };
+  var timer = 0, token = 0;   // pending pause / queued pieces belong to one message
+  function later(ms, fn) { var t = token; timer = setTimeout(function () { if (t === token) fn(); }, Math.max(0, ms)); }
   var on = true;
   try { on = localStorage.getItem('RPGM_Voice_off') !== '1'; } catch (e) {}
 
@@ -52,11 +58,13 @@
     } catch (e) {}
   }
   function stopAll() {
+    token++; clearTimeout(timer);
     try { if (synth) synth.cancel(); } catch (e) {}
     try { if (audio) { audio.pause(); audio = null; } } catch (e) {}
   }
   function playFile(key) {
-    stopAll();
+    try { if (synth) synth.cancel(); } catch (e) {}
+    try { if (audio) { audio.pause(); audio = null; } } catch (e) {}
     try {
       audio = new Audio('audio/voice/' + key + '.ogg');
       audio.volume = Math.max(0, Math.min(1, cfg.volume));
@@ -87,8 +95,23 @@
       .replace(/\\./g, '')
       .replace(/<[^<>]{1,40}>/g, '')
       .replace(/[「」『』【】]/g, ' ')
-      .replace(/\s+/g, ' ')
+      .replace(/[ \t\u3000]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n+/g, '\n')
       .trim();
+  }
+  /** Pieces with the pause after each one (only where the user set a pause). */
+  function pieces(text) {
+    var lines = text.split('\n').filter(Boolean), out = [];
+    if (!cfg.linePause) lines = [lines.join(' ')];
+    lines.forEach(function (ln, li) {
+      var parts = cfg.sentPause ? ln.replace(/([.!?…。！？])\s+/g, '$1\u0001').split('\u0001').filter(function (p) { return p.trim(); }) : [ln];
+      parts.forEach(function (p, pi) {
+        var last = pi === parts.length - 1;
+        out.push({ t: p, gap: last ? (li < lines.length - 1 ? cfg.linePause : 0) : cfg.sentPause });
+      });
+    });
+    return out;
   }
 
   function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
@@ -105,14 +128,25 @@
     return { voice: v, pitch: Math.max(0.1, Math.min(2, cfg.pitch * pitches[(h >> 3) % pitches.length])) };
   }
 
+  function utter(text, c) {
+    var u = new SpeechSynthesisUtterance(text);
+    if (c.voice) { u.voice = c.voice; u.lang = c.voice.lang; } else if (cfg.lang) u.lang = cfg.lang;
+    u.rate = cfg.rate; u.pitch = c.pitch; u.volume = cfg.volume;
+    return u;
+  }
   function say(text, queue, who) {
     if (!on || !text || !synth) return;
     try {
       if (!queue) stopAll();
-      var u = new SpeechSynthesisUtterance(text), c = castFor(who);
-      if (c.voice) { u.voice = c.voice; u.lang = c.voice.lang; } else if (cfg.lang) u.lang = cfg.lang;
-      u.rate = cfg.rate; u.pitch = c.pitch; u.volume = cfg.volume;
-      synth.speak(u);
+      var c = castFor(who), list = pieces(text), t = token;
+      if (list.length < 2) { synth.speak(utter(text.replace(/\n/g, ' '), c)); return; }
+      var i = 0;
+      (function next() {
+        if (t !== token || i >= list.length) return;
+        var p = list[i++], u = utter(p.t, c);
+        u.onend = function () { if (t === token) { if (p.gap) later(p.gap, next); else next(); } };
+        synth.speak(u);
+      })();
     } catch (e) {}
   }
 
@@ -120,21 +154,29 @@
   Window_Message.prototype.startMessage = function () {
     _start.apply(this, arguments);
     try {
-      var raw = $gameMessage.allText();
-      if (on && cfg.files) { var k = fnv(raw); if (have[k]) { playFile(k); return; } if (!cfg.fallback) { stopAll(); return; } }
-      var s = clean(this, raw);
-      var name = $gameMessage.speakerName ? clean(this, $gameMessage.speakerName()) : '';
+      var raw = $gameMessage.allText(), win = this;
+      stopAll();
+      if (cfg.delay > 0) { later(cfg.delay, function () { speakMessage(win, raw); }); return; }
+      speakMessage(win, raw);
+    } catch (e) {}
+  };
+  function speakMessage(self, raw) {
+    try {
+      if (!on) return;
+      if (cfg.files) { var k = fnv(raw); if (have[k]) { playFile(k); return; } if (!cfg.fallback) { stopAll(); return; } }
+      var s = clean(self, raw);
+      var name = $gameMessage.speakerName ? clean(self, $gameMessage.speakerName()) : '';
       var face = $gameMessage.faceName ? $gameMessage.faceName() + '#' + $gameMessage.faceIndex() : '';
       var who = name || face;
       if (!name && cfg.names && s) {
         // MV has no name box: "Name: text" / "【Name】text" / "Name「text」" prefixes are common.
-        var m = /^([^:：「」。、.!?]{1,24})[:：]\s*/.exec(s);
+        var m = /^([^:：「」。、.!?\n]{1,24})[:：]\s*/.exec(s);
         if (m) who = m[1];
       }
       if (cfg.names && name && s) s = name + '. ' + s;
       say(s, false, who);
     } catch (e) {}
-  };
+  }
 
   var _term = Window_Message.prototype.terminateMessage;
   Window_Message.prototype.terminateMessage = function () {

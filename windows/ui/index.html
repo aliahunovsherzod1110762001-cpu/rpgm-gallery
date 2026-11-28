@@ -42,7 +42,7 @@ main{overflow:auto;padding:22px 26px 40px}
 .path{color:var(--dim);font-size:12px;margin-top:4px;word-break:break-all}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 label.f{display:grid;gap:4px;font-size:12px;color:var(--dim)}
-select,input[type=text],input[type=password],input[type=search]{width:100%;min-height:38px;font:inherit;background:#14161b;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+select,input[type=text],input[type=password],input[type=search],input[type=number]{width:100%;min-height:38px;font:inherit;background:#14161b;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
 .engs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
 .eng{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .eng:has(input:checked){border-color:var(--gold);background:#ffd25a12}
@@ -153,16 +153,25 @@ td textarea.dirty{border-color:var(--gold)}
         <div class="grid" style="margin-top:12px">
           <label class="f">Синтезатор речи<select id="vEng">
             <option value="windows">Голоса Windows — в реальном времени, офлайн</option>
+            <option value="silero">Silero — лучшие русские нейроголоса, офлайн, бесплатно</option>
             <option value="edge">Microsoft Edge — нейросетевые, бесплатно (интернет)</option>
             <option value="piper">Piper — нейросеть офлайн, бесплатно</option>
+            <option value="google">Google — голос Переводчика, бесплатно (интернет)</option>
             <option value="eleven">ElevenLabs — лучшее качество, по ключу</option></select></label>
           <label class="f" id="vKeyBox" hidden>Ключ ElevenLabs<input type="password" id="vKey" placeholder="sk_…"></label>
         </div>
         <div class="grid" style="margin-top:12px">
           <label class="f"><span id="vVoiceL">Голос</span><select id="vVoice"></select></label>
           <label class="f">Скорость: <span id="vRateT">1.0</span><input type="range" id="vRate" min="0.5" max="2" step="0.1" value="1"></label>
+          <label class="f">Тон голоса: <span id="vPitchT">1.0</span><input type="range" id="vPitch" min="0.5" max="1.5" step="0.05" value="1"></label>
           <label class="f">Громкость: <span id="vVolT">100%</span><input type="range" id="vVol" min="0.1" max="1" step="0.1" value="1"></label>
         </div>
+        <div class="grid" style="margin-top:8px">
+          <label class="f">Пауза перед репликой, мс<input type="number" id="vDelay" min="0" max="5000" step="100" value="0"></label>
+          <label class="f">Пауза между строками, мс<input type="number" id="vLineP" min="0" max="5000" step="100" value="0"></label>
+          <label class="f">Пауза между предложениями, мс<input type="number" id="vSentP" min="0" max="5000" step="100" value="0"></label>
+        </div>
+        <div class="note" style="margin-top:4px">0 — без пауз, как прочитает голос. 1000 мс = 1 секунда. Паузы между строками и предложениями вшиваются в файлы озвучки — после изменения нажмите «Озвучить игру» ещё раз.</div>
         <div class="chks">
           <label class="chk"><input type="checkbox" id="vPer" checked>Разные голоса для персонажей</label>
           <label class="chk"><input type="checkbox" id="vNames" checked>Читать имя говорящего</label>
@@ -180,7 +189,7 @@ td textarea.dirty{border-color:var(--gold)}
           <button class="btn main" id="vInstall">Включить озвучку в игре</button>
           <button class="btn del" id="vRemove" hidden>Убрать озвучку</button>
         </div>
-        <div id="vRun" hidden><div class="bar"><i id="vProg"></i></div><div class="note" id="vStage"></div><button class="btn" id="vStop">Остановить</button></div>
+        <div id="vRun" hidden><div class="bar"><i id="vProg"></i></div><div class="note" id="vStage"></div><button class="btn" id="vHalt">Остановить</button></div>
         <div class="note" id="vHint"></div>
       </div>
       <div class="card" id="cheatCard">
@@ -349,9 +358,15 @@ if (synth) { listVoices(); synth.onvoiceschanged = listVoices; }
 $('#tgt').addEventListener('change', listVoices);
 $('#vRate').oninput = () => $('#vRateT').textContent = (+$('#vRate').value).toFixed(1);
 $('#vVol').oninput = () => $('#vVolT').textContent = Math.round($('#vVol').value * 100) + '%';
+$('#vPitch').oninput = () => $('#vPitchT').textContent = (+$('#vPitch').value).toFixed(2);
+const ms = id => String(Math.max(0, Math.min(5000, parseInt($(id).value, 10) || 0)));
+function vPauses() { return { line: +ms('#vLineP'), sent: +ms('#vSentP') }; }
+function saveVoicePrefs() { api && api.set_settings({ vRate: $('#vRate').value, vPitch: $('#vPitch').value, vDelay: ms('#vDelay'), vLineP: ms('#vLineP'), vSentP: ms('#vSentP') }); }
+['#vRate', '#vPitch', '#vDelay', '#vLineP', '#vSentP'].forEach(id => $(id).addEventListener('change', saveVoicePrefs));
 function vParams() {
   const v = voices.find(x => x.name === $('#vVoice').value);
-  return { lang: v ? v.lang : $('#tgt').value, voice: $('#vVoice').value, rate: $('#vRate').value, pitch: '1', volume: $('#vVol').value,
+  return { lang: v ? v.lang : $('#tgt').value, voice: $('#vVoice').value, rate: $('#vRate').value, pitch: $('#vPitch').value, volume: $('#vVol').value,
+    delay: ms('#vDelay'), linePause: ms('#vLineP'), sentPause: ms('#vSentP'),
     names: String($('#vNames').checked), choices: String($('#vChoices').checked), stop: String($('#vStop').checked), perChar: String($('#vPer').checked) };
 }
 $('#vTest').onclick = () => {
@@ -360,7 +375,7 @@ $('#vTest').onclick = () => {
   const v = voices.find(x => x.name === $('#vVoice').value);
   const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[(v ? v.lang : $('#tgt').value).slice(0, 2)] || 'Hello!';
   const u = new SpeechSynthesisUtterance(sample); if (v) { u.voice = v; u.lang = v.lang; }
-  u.rate = +$('#vRate').value; u.volume = +$('#vVol').value; synth.speak(u);
+  u.rate = +$('#vRate').value; u.pitch = +$('#vPitch').value; u.volume = +$('#vVol').value; synth.speak(u);
 };
 async function refreshVoice() {
   if (!game) return;
@@ -375,6 +390,10 @@ async function refreshVoice() {
   if (p.voice) $('#vVoice').value = p.voice;
   if (p.rate) { $('#vRate').value = p.rate; $('#vRate').oninput(); }
   if (p.volume) { $('#vVol').value = p.volume; $('#vVol').oninput(); }
+  if (p.pitch) { $('#vPitch').value = p.pitch; $('#vPitch').oninput(); }
+  if (p.delay != null) $('#vDelay').value = p.delay;
+  if (p.linePause != null) $('#vLineP').value = p.linePause;
+  if (p.sentPause != null) $('#vSentP').value = p.sentPause;
   if (p.perChar) $('#vPer').checked = p.perChar !== 'false';
   if (p.names) $('#vNames').checked = p.names !== 'false';
   if (p.choices) $('#vChoices').checked = p.choices === 'true';
@@ -464,8 +483,13 @@ window.onVoiceDl = (msg, frac) => dl('busy', msg, frac);
 const ready_ = new Set();
 async function ensureVoice(v) {
   if (!v || ready_.has(vEng() + v) || vEng() === 'windows' || vEng() === 'eleven') return true;
-  dl('busy', vEng() === 'piper' ? `Готовлю голос ${v}…` : `Проверяю голос ${v}…`, null);
-  try { const r = await api.tts_prepare(vEng(), v); ready_.add(vEng() + v); dl('ok', `✓ ${r.message}: ${v}`, 1); return true; }
+  if (vEng() === 'silero' && [...ready_].some(k => k.startsWith('silero'))) return true;
+  dl('busy', vEng() === 'piper' ? `Готовлю голос ${v}…` : vEng() === 'silero' ? 'Готовлю Silero (первый раз скачается ~300 МБ)…' : `Проверяю голос ${v}…`, null);
+  try {
+    const r = await api.tts_prepare(vEng(), v); ready_.add(vEng() + v); dl('ok', `✓ ${r.message}: ${v}`, 1);
+    if (r.reload && vEng() === 'silero') { ready_.clear(); ready_.add('silero' + v); loadNeural(); }
+    return true;
+  }
   catch (er) { dl('err', '✕ ' + (er.message || er), null); return false; }
 }
 async function loadNeural() {
@@ -492,6 +516,8 @@ async function loadNeural() {
   renderCast();
   ensureVoice($('#vVoice').value);
   if (e === 'piper') $('#vHint').textContent = 'Piper скачает выбранные голоса один раз (~60 МБ каждый), дальше работает без интернета.';
+  if (e === 'silero') $('#vHint').textContent = vlist.length ? 'Silero — самые естественные бесплатные русские голоса с правильными ударениями. Один раз скачается ~300 МБ, дальше работает без интернета.' : 'Silero озвучивает только русский язык. Выберите язык перевода «русский» или другой синтезатор.';
+  if (e === 'google') $('#vHint').textContent = 'Голос Google Переводчика: бесплатно, без ключа, один голос на язык. При очень большом числе реплик Google может ненадолго ограничить запросы — программа подождёт и продолжит.';
   if (e === 'edge') $('#vHint').textContent = 'Нейросетевые голоса Microsoft Edge: бесплатно, интернет нужен только при озвучке. Игра потом звучит без программы.';
 }
 function hashStr(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
@@ -513,12 +539,12 @@ async function preview(voiceId, btn) {
   const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', ja: 'こんにちは！キャラクターの声はこうなります。', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[voiceLang().slice(0, 2)] || 'Hello!';
   const old = btn.textContent; btn.textContent = '…'; btn.disabled = true;
   if (!(await ensureVoice(voiceId))) { btn.textContent = old; btn.disabled = false; return; }
-  try { const url = await api.tts_preview(vEng(), voiceId, sample, $('#vRate').value, $('#vKey').value.trim()); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
+  try { const url = await api.tts_preview(vEng(), voiceId, sample + (vPauses().line ? '\n' + ({ ru: 'А это вторая строка.' }[voiceLang().slice(0, 2)] || 'And this is the second line.') : ''), $('#vRate').value, $('#vKey').value.trim(), $('#vPitch').value, vPauses()); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
   catch (er) { $('#vHint').textContent = 'Ошибка: ' + (er.message || er); }
   btn.textContent = old; btn.disabled = false;
 }
 window.onVoiceProgress = (msg, frac) => { $('#vStage').textContent = msg; if (frac != null) $('#vProg').style.width = Math.round(frac * 100) + '%'; };
-$('#vStop').onclick = () => { api.tts_stop(); $('#vStage').textContent = 'Останавливаю… готовые файлы сохранятся.'; };
+$('#vHalt').onclick = () => { api.tts_stop(); $('#vStage').textContent = 'Останавливаю… готовые файлы сохранятся.'; };
 $('#vGen').onclick = async () => {
   if (!game || !$('#vVoice').value) return;
   saveCast();
@@ -613,6 +639,11 @@ ready(async () => {
   if (st.mode) { const r = document.querySelector(`input[name=mode][value=${st.mode}]`); if (r) r.checked = true; }
   syncMode();
   if (st.vKey) $('#vKey').value = st.vKey;
+  if (st.vRate) { $('#vRate').value = st.vRate; $('#vRate').oninput(); }
+  if (st.vPitch) { $('#vPitch').value = st.vPitch; $('#vPitch').oninput(); }
+  if (st.vDelay != null) $('#vDelay').value = st.vDelay;
+  if (st.vLineP != null) $('#vLineP').value = st.vLineP;
+  if (st.vSentP != null) $('#vSentP').value = st.vSentP;
   syncEng(); loadRecent();
 });
 }

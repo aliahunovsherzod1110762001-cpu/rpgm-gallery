@@ -181,8 +181,8 @@ class Api:
                 self.window.evaluate_js("window.onVoiceDl && onVoiceDl(%s, %s)" % (json.dumps(msg), json.dumps(frac)))
         return voices.prepare(engine, voice, progress)
 
-    def tts_preview(self, engine, voice, text, rate, key=""):
-        return voices.preview(engine, voice, text, float(rate), key)
+    def tts_preview(self, engine, voice, text, rate, key="", pitch=1, pauses=None):
+        return voices.preview(engine, voice, text, float(rate), key, float(pitch or 1), pauses or {})
 
     def tts_stop(self):
         Api._tts_stop = True
@@ -194,7 +194,10 @@ class Api:
         def progress(msg, frac=None):
             if self.window:
                 self.window.evaluate_js("window.onVoiceProgress && onVoiceProgress(%s, %s)" % (json.dumps(msg), json.dumps(frac)))
-        r = voices.generate(path, engine, narrator, cast or {}, float(rate), key, progress, lambda: Api._tts_stop)
+        pp = params or {}
+        pauses = {"line": int(float(pp.get("linePause") or 0)), "sent": int(float(pp.get("sentPause") or 0))}
+        r = voices.generate(path, engine, narrator, cast or {}, float(rate), key, progress, lambda: Api._tts_stop,
+                            float(pp.get("pitch") or 1), pauses)
         params = dict(params or {})
         params.update({"files": "true"})
         src = (HERE / "ui" / "RPGM_Voice.js").read_text("utf-8")
@@ -257,6 +260,28 @@ def selftest(out_file):
     run("piper synth", lambda: (voices.prepare("piper", "ru_RU-irina-medium"),
                                 voices.preview("piper", "ru_RU-irina-medium", "Привет", 1.0)[:40]))
     run("argos", lambda: engines.argos(["Hello"], "en", "ru"))
+    import base64 as _b, time as _t, tempfile as _tf
+    import soundfile as _sf
+
+    def dur(url):
+        f = Path(_tf.mkdtemp()) / "a.ogg"
+        f.write_bytes(_b.b64decode(url.split(",", 1)[1]))
+        x, sr = _sf.read(str(f))
+        return f"{len(x) / sr:.2f}s @ {sr}"
+    run("vc dlls", lambda: sorted(p.name for p in Path(getattr(sys, "_MEIPASS", HERE)).glob("*140*.dll")))
+    run("edge pitch+pauses", lambda: dur(voices.preview("edge", "ru-RU-SvetlanaNeural", "Привет.\nВторая строка.", 1.0, "", 1.2, {"line": 800})))
+    run("piper pitch", lambda: dur(voices.preview("piper", "ru_RU-irina-medium", "Привет! Как дела?", 1.3, "", 0.8, {"sent": 500})))
+    run("google voices", lambda: voices.list_voices("google", "ru"))
+    run("google tts", lambda: dur(voices.preview("google", "ru", "Привет! Это проверка голоса Google.", 1.0, "", 1.0, {})))
+    run("google pitch", lambda: dur(voices.preview("google", "ru", "Привет! Это проверка.", 1.4, "", 1.2, {"sent": 300})))
+    log = []
+    t0 = _t.time()
+    run("silero prepare", lambda: (voices.prepare("silero", "ru_aidar", lambda m, f=None: log.append(m)), f"{_t.time() - t0:.0f}s", log[-8:]))
+    run("silero voices", lambda: [v["id"] for v in voices.list_voices("silero", "ru")])
+    sp = (voices.list_voices("silero", "ru") or [{"id": "ru_aidar"}])[0]["id"]
+    t1 = _t.time()
+    run("silero synth", lambda: (dur(voices.preview("silero", sp, "Привет! Это проверка озвучки. Замок на двери, а мы в замке.", 1.0, "", 1.0, {})), f"{_t.time() - t1:.1f}s"))
+    run("silero pitch", lambda: dur(voices.preview("silero", sp, "Привет!\nКак дела?", 1.2, "", 1.15, {"line": 600})))
     Path(out_file).write_text("\n".join(lines), "utf-8")
 
 
