@@ -51,12 +51,24 @@ def chunks(text, n=700):
     if cur: parts.append(cur)
     return parts
 
+import traceback, inspect
+VARIANTS = [dict(put_accent=True, put_yo=True, put_stress_homo=True, put_yo_homo=True),
+            dict(put_accent=True, put_yo=True), {}]
+good = []
 def tts(text, speaker, sr):
-    try:
-        return model.apply_tts(text=text, speaker=speaker, sample_rate=sr, put_accent=True, put_yo=True,
-                               put_stress_homo=True, put_yo_homo=True)
-    except TypeError:
-        return model.apply_tts(text=text, speaker=speaker, sample_rate=sr, put_accent=True, put_yo=True)
+    errs = []
+    for kw in (good or VARIANTS):
+        try:
+            a = model.apply_tts(text=text, speaker=speaker, sample_rate=sr, **kw)
+            if not good: good.append(kw)
+            return a
+        except Exception:
+            errs.append(traceback.format_exc()[-700:])
+    raise RuntimeError(" | ".join(errs))
+try:
+    sys.stderr.write("apply_tts" + str(inspect.signature(model.apply_tts)) + "\n")
+except Exception:
+    pass
 
 for line in sys.stdin:
     try:
@@ -69,7 +81,7 @@ for line in sys.stdin:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(pcm)
         send({"ok": True})
     except Exception as e:
-        send({"ok": False, "error": repr(e)})
+        send({"ok": False, "error": str(e)[-1500:] or repr(e)})
 '''
 
 
@@ -189,7 +201,7 @@ class _Worker:
         for k in ("PYTHONHOME", "PYTHONPATH"):
             env.pop(k, None)
         self.p = subprocess.Popen([str(py_exe()), "-u", str(home() / "worker.py"), str(model_file())],
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(home() / "worker.log", "w", encoding="utf-8"),
                                   cwd=str(home()), creationflags=NO_WINDOW, env=env,
                                   text=True, encoding="utf-8", errors="replace")
         ln = self.p.stdout.readline()

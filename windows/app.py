@@ -9,6 +9,7 @@ import core
 import engines
 import live
 import updater
+import silero
 import voices
 
 try:
@@ -269,7 +270,8 @@ def selftest(out_file):
         x, sr = _sf.read(str(f))
         return f"{len(x) / sr:.2f}s @ {sr}"
     run("vc dlls", lambda: sorted(p.name for p in Path(getattr(sys, "_MEIPASS", HERE)).glob("*140*.dll")))
-    run("edge pitch+pauses", lambda: dur(voices.preview("edge", "ru-RU-SvetlanaNeural", "Привет.\nВторая строка.", 1.0, "", 1.2, {"line": 800})))
+    run("edge pitch+pauses", lambda: dur(voices.preview("edge", "ru-RU-SvetlanaNeural", "Привет, друг.\nЭто вторая строка.", 1.0, "", 1.2, {"line": 800})))
+    run("edge pitch only", lambda: dur(voices.preview("edge", "ru-RU-SvetlanaNeural", "Привет, это проверка тона.", 1.1, "", 0.9, {})))
     run("piper pitch", lambda: dur(voices.preview("piper", "ru_RU-irina-medium", "Привет! Как дела?", 1.3, "", 0.8, {"sent": 500})))
     run("google voices", lambda: voices.list_voices("google", "ru"))
     run("google tts", lambda: dur(voices.preview("google", "ru", "Привет! Это проверка голоса Google.", 1.0, "", 1.0, {})))
@@ -281,6 +283,7 @@ def selftest(out_file):
     sp = (voices.list_voices("silero", "ru") or [{"id": "ru_aidar"}])[0]["id"]
     t1 = _t.time()
     run("silero synth", lambda: (dur(voices.preview("silero", sp, "Привет! Это проверка озвучки. Замок на двери, а мы в замке.", 1.0, "", 1.0, {})), f"{_t.time() - t1:.1f}s"))
+    run("silero log", lambda: (silero.home() / "worker.log").read_text("utf-8", "replace")[-1500:])
     run("silero pitch", lambda: dur(voices.preview("silero", sp, "Привет!\nКак дела?", 1.2, "", 1.15, {"line": 600})))
     Path(out_file).write_text("\n".join(lines), "utf-8")
 

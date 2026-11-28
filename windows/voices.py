@@ -203,7 +203,14 @@ def edge_raw(text, voice, rate, pitch):
     hz = int(round((pitch - 1) * 100))
     tmp = _tmp(".mp3")
     try:
-        asyncio.run(edge_tts.Communicate(text, voice, rate=f"{pct:+d}%", pitch=f"{hz:+d}Hz").save(tmp))
+        for attempt in range(3):
+            try:
+                asyncio.run(edge_tts.Communicate(text, voice, rate=f"{pct:+d}%", pitch=f"{hz:+d}Hz").save(tmp))
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt)
         return _read(tmp)
     finally:
         os.unlink(tmp)
