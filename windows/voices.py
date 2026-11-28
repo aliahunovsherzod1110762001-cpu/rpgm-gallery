@@ -67,7 +67,26 @@ def speakable(text: str, actors: dict, currency: str = "") -> str:
 PREFIX = re.compile(r"^([^:：「」。、.!?\n]{1,24})[:：]\s*")
 
 
+_extract_cache = {}
+
+
 def extract(web_path: str) -> dict:
+    """Cached by the data files' sizes and dates — reading every map again on each click was slow."""
+    data = Path(web_path) / "data"
+    try:
+        sig = tuple(sorted((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in data.glob("*.json")))
+    except Exception:
+        sig = None
+    hit = _extract_cache.get(str(web_path))
+    if sig and hit and hit[0] == sig:
+        return hit[1]
+    r = _extract(web_path)
+    if sig:
+        _extract_cache[str(web_path)] = (sig, r)
+    return r
+
+
+def _extract(web_path: str) -> dict:
     """{'lines': [{key, text, speaker}], 'speakers': {name: count}, 'dynamic': n}"""
     data = Path(web_path) / "data"
     actors = _actors(data)
@@ -176,9 +195,13 @@ def _to_ogg(src: str, dst: Path):
     os.replace(tmp, dst)
 
 
+_sf_lock = threading.Lock()   # libsndfile's MP3 decoder is not safe to start from several threads at once
+
+
 def _read(path):
     import soundfile as sf
-    x, sr = sf.read(path, dtype="float32")
+    with _sf_lock:
+        x, sr = sf.read(path, dtype="float32")
     return audiofx.mono(x), sr
 
 
@@ -189,9 +212,35 @@ def _tmp(suffix):
 
 
 # Microsoft Edge neural voices
+_edge_cache = {}
+
+
+def _edge_list():
+    """Voice list: memory → disk (a week) → network, so opening a game doesn't wait for the internet."""
+    if "all" in _edge_cache:
+        return _edge_cache["all"]
+    f = core.app_dir() / "edge_voices.json"
+    vs = None
+    if f.is_file() and time.time() - f.stat().st_mtime < 7 * 86400:
+        try:
+            vs = json.loads(f.read_text("utf-8"))
+        except Exception:
+            vs = None
+    if not vs:
+        import edge_tts
+        try:
+            vs = asyncio.run(edge_tts.list_voices())
+            f.write_text(json.dumps(vs), "utf-8")
+        except Exception:
+            if not f.is_file():
+                raise
+            vs = json.loads(f.read_text("utf-8"))
+    _edge_cache["all"] = vs
+    return vs
+
+
 def edge_voices(lang):
-    import edge_tts
-    vs = asyncio.run(edge_tts.list_voices())
+    vs = _edge_list()
     out = [{"id": v["ShortName"], "name": v["ShortName"].split("-", 2)[-1].replace("Neural", "") + f" ({v['Locale']}, {'жен.' if v['Gender'] == 'Female' else 'муж.'})",
             "lang": v["Locale"]} for v in vs if v["Locale"].lower().startswith(lang.lower())]
     return sorted(out, key=lambda v: v["id"])
@@ -229,14 +278,21 @@ def piper_dir():
     return d
 
 
+_piper_idx = {}
+
+
 def _piper_index():
+    if "idx" in _piper_idx:
+        return _piper_idx["idx"]
     f = piper_dir() / "voices.json"
-    try:
-        f.write_bytes(_http(PIPER_INDEX, timeout=30))
-    except Exception:
-        if not f.is_file():
-            raise RuntimeError("Не удалось загрузить список голосов Piper. Проверьте интернет.")
-    return json.loads(f.read_text("utf-8"))
+    if not f.is_file() or time.time() - f.stat().st_mtime > 3 * 86400:
+        try:
+            f.write_bytes(_http(PIPER_INDEX, timeout=30))
+        except Exception:
+            if not f.is_file():
+                raise RuntimeError("Не удалось загрузить список голосов Piper. Проверьте интернет.")
+    _piper_idx["idx"] = json.loads(f.read_text("utf-8"))
+    return _piper_idx["idx"]
 
 
 def piper_voices(lang):
@@ -462,7 +518,8 @@ def synth(engine, voice, text, rate, out: Path, key="", progress=None, pitch=1.0
     y = np.clip(np.concatenate(pieces), -1, 1)
     out = Path(out)
     tmp = out.with_suffix(".tmp.ogg")
-    sf.write(str(tmp), y, sr, format="OGG", subtype="VORBIS")
+    with _sf_lock:
+        sf.write(str(tmp), y, sr, format="OGG", subtype="VORBIS")
     os.replace(tmp, out)
 
 

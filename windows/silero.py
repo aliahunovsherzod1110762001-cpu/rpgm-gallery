@@ -18,8 +18,9 @@ MODEL_ID = "v5_cis_base"
 MODEL_URL = "https://models.silero.ai/models/tts/ru/v5_cis_base.pt"
 SR = 48000
 # shown before the model is downloaded (real list is read from the model afterwards)
-DEFAULT_SPEAKERS = ["ru_aidar", "ru_baya", "ru_kseniya", "ru_xenia", "ru_eugene"]
+DEFAULT_SPEAKERS = ["ru_aigul", "ru_albina", "ru_alexandr", "ru_alfia", "ru_alfia2", "ru_bogdan", "ru_dmitriy", "ru_ekaterina", "ru_vika", "ru_gamat", "ru_igor", "ru_karina", "ru_kejilgan", "ru_kermen", "ru_marat", "ru_miyau", "ru_nurgul", "ru_oksana", "ru_onaoy", "ru_ramilia", "ru_roman", "ru_safarhuja", "ru_saida", "ru_sibday", "ru_zara", "ru_zhadyra", "ru_zhazira", "ru_zinaida", "ru_eduard"]
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+LOW_PRIO = 0x00004000 if sys.platform == "win32" else 0   # BELOW_NORMAL: the program and the game stay smooth
 
 WORKER = r'''
 import sys, json, wave, re, os
@@ -28,9 +29,10 @@ for _s in (sys.stdin, sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-os.environ.setdefault("OMP_NUM_THREADS", str(max(1, min(4, os.cpu_count() or 1))))
+_n = max(1, min(4, (os.cpu_count() or 2) - 1))
+os.environ.setdefault("OMP_NUM_THREADS", str(_n))
 import torch
-torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
+torch.set_num_threads(_n)
 out = sys.stdout
 sys.stdout = sys.stderr
 def send(o):
@@ -219,7 +221,7 @@ class _Worker:
         env["PYTHONIOENCODING"] = "utf-8"
         self.p = subprocess.Popen([str(py_exe()), "-u", str(home() / "worker.py"), str(model_file())],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(home() / "worker.log", "w", encoding="utf-8"),
-                                  cwd=str(home()), creationflags=NO_WINDOW, env=env,
+                                  cwd=str(home()), creationflags=NO_WINDOW | LOW_PRIO, env=env,
                                   text=True, encoding="utf-8", errors="replace")
         ln = self.p.stdout.readline()
         try:

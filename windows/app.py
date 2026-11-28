@@ -3,9 +3,56 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import core
+
+LOG = core.app_dir() / "crash.log"
+
+
+def open_log_console(title="Журнал ошибок", header="", live=False):
+    """A console window with the log (like the old cmd window): errors are readable and can be screenshotted."""
+    p = str(LOG).replace("'", "''")
+    h = header.replace("'", "''")
+    script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+              f"$host.UI.RawUI.WindowTitle='Lo Pro RPGM Translator — {title}'; "
+              + (f"Write-Host '{h}' -ForegroundColor Red; Write-Host ''; " if h else "")
+              + f"if (Test-Path '{p}') {{ Get-Content -Encoding UTF8 -Tail 150 {'-Wait ' if live else ''}'{p}' }} "
+              + "else { Write-Host 'Журнал пока пуст.' }; "
+              + ("" if live else "Write-Host ''; Write-Host 'Сделайте скриншот этого окна и отправьте разработчику. Файл журнала: "
+                 + p + "' -ForegroundColor Yellow"))
+    subprocess.Popen(["powershell", "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+                     creationflags=0x00000010)  # CREATE_NEW_CONSOLE
+
+
+def _supervise():
+    """The installed program runs itself as a child and watches it: if the child dies, the log opens."""
+    if os.environ.get("LOPRO_CHILD") or "--selftest" in sys.argv or not getattr(sys, "frozen", False):
+        return
+    flag = core.app_dir() / "updating.flag"
+    try:
+        flag.unlink()
+    except Exception:
+        pass
+    env = dict(os.environ, LOPRO_CHILD="1")
+    try:
+        code = subprocess.Popen([sys.executable] + sys.argv[1:], env=env).wait()
+    except Exception:
+        return  # couldn't start a child: just run normally
+    if code not in (0, None) and not flag.exists():
+        try:
+            with open(LOG, "a", encoding="utf-8") as f:
+                f.write(f"\n!!!! программа аварийно закрылась, код {code} ({code & 0xFFFFFFFF:#010x}) {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+            open_log_console("программа вылетела", f"Программа неожиданно закрылась (код {code & 0xFFFFFFFF:#x}). Последние записи журнала:")
+        except Exception:
+            pass
+    sys.exit(0)
+
+
+_supervise()
+
 import engines
 import live
 import updater
@@ -33,17 +80,96 @@ def _save(f, obj):
     f.write_text(json.dumps(obj, ensure_ascii=False, indent=1), "utf-8")
 
 
+class UiPush:
+    """The only thread that talks to the window. Workers just leave their latest message here.
+
+    Calling window.evaluate_js from many worker threads at once (voice-over runs 3 of them)
+    froze the window and could crash the whole program."""
+
+    def __init__(self):
+        self.window = None
+        self.pending = {}
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def push(self, fn, *args):
+        with self.lock:
+            self.pending[fn] = args
+        self.wake.set()
+
+    def _loop(self):
+        while True:
+            self.wake.wait()
+            time.sleep(0.25)          # at most ~4 updates per second
+            self.wake.clear()
+            with self.lock:
+                items, self.pending = self.pending, {}
+            w = self.window
+            if not w:
+                continue
+            for fn, args in items.items():
+                try:
+                    w.evaluate_js("window.%s && %s(%s)" % (fn, fn, ", ".join(json.dumps(x) for x in args)))
+                except Exception:
+                    pass
+
+
+UI = UiPush()
+
+
+def _crash_log():
+    """Writes Python errors and hard crashes to %APPDATA%\\RPGM Translator\\crash.log."""
+    import faulthandler, traceback
+    try:
+        f = open(LOG, "a", encoding="utf-8", buffering=1)
+        f.write(f"\n==== start {time.strftime('%Y-%m-%d %H:%M:%S')} v{updater.current_version(HERE)}\n")
+        faulthandler.enable(f, all_threads=True)
+        if sys.stderr is None:
+            sys.stderr = f
+        if sys.stdout is None:
+            sys.stdout = f
+
+        def hook(t, v, tb):
+            f.write("".join(traceback.format_exception(t, v, tb)))
+        sys.excepthook = hook
+        threading.excepthook = lambda a: f.write(f"thread {a.thread.name if a.thread else ''}: " +
+                                                 "".join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback)))
+    except Exception:
+        pass
+
+
+def log(msg):
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%H:%M:%S')}] {msg}\n")
+    except Exception:
+        pass
+
+
 class Api:
-    window = None
+    # NB: no public attributes here — pywebview exposes (and walks) everything public on js_api.
 
     # ---- game ----
     def pick_folder(self):
-        r = self.window.create_file_dialog(webview.FOLDER_DIALOG) if self.window else None
+        r = UI.window.create_file_dialog(webview.FOLDER_DIALOG) if UI.window else None
         return r[0] if r else None
+
+    def open_log(self):
+        open_log_console("журнал (обновляется сам)", live=True)
+        return True
+
+    def log_js(self, msg):
+        log("окно: " + str(msg)[:2000])
+        return True
+
+    def server_info(self):
+        return {"port": live.SERVER.port, "token": live.SERVER.token}
 
     def open_game(self, folder):
         g = core.find_game(folder)
         if g.get("ok"):
+            live.SERVER.allowed.add(g["path"])
             rec = [x for x in _load(RECENT, []) if x.get("path") != g["path"]]
             rec.insert(0, {"path": g["path"], "title": g["title"], "engine": g["engine"]})
             _save(RECENT, rec[:12])
@@ -97,8 +223,7 @@ class Api:
 
     def do_update(self, url):
         def progress(frac):
-            if self.window:
-                self.window.evaluate_js("window.onUpdateProgress && onUpdateProgress(%s)" % json.dumps(frac))
+            UI.push("onUpdateProgress", frac)
         for g in list(live.SERVER.games.values()):
             try:
                 g.save(force=True)
@@ -178,8 +303,7 @@ class Api:
 
     def tts_prepare(self, engine, voice):
         def progress(msg, frac=None):
-            if self.window:
-                self.window.evaluate_js("window.onVoiceDl && onVoiceDl(%s, %s)" % (json.dumps(msg), json.dumps(frac)))
+            UI.push("onVoiceDl", msg, frac)
         return voices.prepare(engine, voice, progress)
 
     def tts_preview(self, engine, voice, text, rate, key="", pitch=1, pauses=None):
@@ -193,12 +317,14 @@ class Api:
         Api._tts_stop = False
 
         def progress(msg, frac=None):
-            if self.window:
-                self.window.evaluate_js("window.onVoiceProgress && onVoiceProgress(%s, %s)" % (json.dumps(msg), json.dumps(frac)))
+            UI.push("onVoiceProgress", msg, frac)
         pp = params or {}
         pauses = {"line": int(float(pp.get("linePause") or 0)), "sent": int(float(pp.get("sentPause") or 0))}
+        log(f"озвучка: {engine}, голос {narrator}, скорость {rate}, тон {pp.get('pitch')}, паузы {pauses}, игра {path}")
         r = voices.generate(path, engine, narrator, cast or {}, float(rate), key, progress, lambda: Api._tts_stop,
                             float(pp.get("pitch") or 1), pauses)
+        log(f"озвучка готова: {r.get('ready')} из {r.get('lines')}, пропущено {r.get('failed')}" + (f", прервано: {r['fatal']}" if r.get("fatal") else "")
+            + ("".join("\n   - " + e for e in r.get("errors") or [])))
         params = dict(params or {})
         params.update({"files": "true"})
         src = (HERE / "ui" / "RPGM_Voice.js").read_text("utf-8")
@@ -213,8 +339,7 @@ class Api:
     # ---- translation ----
     def translate(self, texts, src, tgt, engine, key=""):
         def progress(msg):
-            if self.window:
-                self.window.evaluate_js("window.onProgress && onProgress(%s)" % json.dumps(msg))
+            UI.push("onProgress", msg)
         return engines.translate(texts, src, tgt, engine, key, progress)
 
     def load_memory(self, path, pair):
@@ -269,6 +394,7 @@ def selftest(out_file):
         f.write_bytes(_b.b64decode(url.split(",", 1)[1]))
         x, sr = _sf.read(str(f))
         return f"{len(x) / sr:.2f}s @ {sr}"
+    run("ui server", lambda: (live.SERVER.start(), len(__import__("urllib.request").request.urlopen(f"http://127.0.0.1:{live.SERVER.port}/ui/index.html").read())) if (setattr(live.SERVER, "ui_dir", HERE / "ui") or True) else None)
     run("vc dlls", lambda: sorted(p.name for p in Path(getattr(sys, "_MEIPASS", HERE)).glob("*140*.dll")))
     run("edge pitch+pauses", lambda: dur(voices.preview("edge", "ru-RU-SvetlanaNeural", "Привет, друг.\nЭто вторая строка.", 1.0, "", 1.2, {"line": 800})))
     run("edge pitch only", lambda: dur(voices.preview("edge", "ru-RU-SvetlanaNeural", "Привет, это проверка тона.", 1.1, "", 0.9, {})))
@@ -277,30 +403,55 @@ def selftest(out_file):
     run("google tts", lambda: dur(voices.preview("google", "ru", "Привет! Это проверка голоса Google.", 1.0, "", 1.0, {})))
     run("google pitch", lambda: dur(voices.preview("google", "ru", "Привет! Это проверка.", 1.4, "", 1.2, {"sent": 300})))
     log = []
-    os.environ["SILERO_DEBUG"] = "1"
     t0 = _t.time()
     run("silero prepare", lambda: (voices.prepare("silero", "ru_aidar", lambda m, f=None: log.append(m)), f"{_t.time() - t0:.0f}s", log[-8:]))
     run("silero voices", lambda: [v["id"] for v in voices.list_voices("silero", "ru")])
     sp = (voices.list_voices("silero", "ru") or [{"id": "ru_aidar"}])[0]["id"]
     t1 = _t.time()
     run("silero synth", lambda: (dur(voices.preview("silero", sp, "Привет! Это проверка озвучки. Замок на двери, а мы в замке.", 1.0, "", 1.0, {})), f"{_t.time() - t1:.1f}s"))
-    run("silero log", lambda: (silero.home() / "worker.log").read_text("utf-8", "replace")[:12000])
+    run("silero log", lambda: (silero.home() / "worker.log").read_text("utf-8", "replace")[-800:])
     run("silero pitch", lambda: dur(voices.preview("silero", sp, "Привет!\nКак дела?", 1.2, "", 1.15, {"line": 600})))
     Path(out_file).write_text("\n".join(lines), "utf-8")
+
+
+def _wrap_api():
+    """Every error inside a button's action goes to the log too (the window only shows a short message)."""
+    import functools, traceback
+    for name, fn in list(vars(Api).items()):
+        if name.startswith("_") or not callable(fn):
+            continue
+
+        def make(fn, name):
+            @functools.wraps(fn)
+            def w(*a, **k):
+                try:
+                    return fn(*a, **k)
+                except Exception:
+                    log(f"ошибка в {name}:\n{traceback.format_exc()}")
+                    raise
+            return w
+        setattr(Api, name, make(fn, name))
+
+
+_wrap_api()
 
 
 def main():
     if "--selftest" in sys.argv:
         selftest(sys.argv[sys.argv.index("--selftest") + 1])
         return
+    _crash_log()
+    url = str(HERE / "ui" / "index.html")
     try:
-        live.SERVER.start()
+        live.SERVER.ui_dir = HERE / "ui"
+        if live.SERVER.start():
+            url = f"http://127.0.0.1:{live.SERVER.port}/ui/index.html"
     except Exception:
         pass
     api = Api()
-    win = webview.create_window("Lo Pro RPGM Translator", str(HERE / "ui" / "index.html"), js_api=api,
+    win = webview.create_window("Lo Pro RPGM Translator", url, js_api=api,
                                 width=1100, height=760, min_size=(820, 560), background_color="#1a1c22")
-    api.window = win
+    UI.window = win
     webview.start(gui="edgechromium" if sys.platform == "win32" else None, debug=False)
 
 

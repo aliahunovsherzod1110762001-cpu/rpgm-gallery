@@ -1,4 +1,5 @@
 """In-app updates from GitHub Releases (win-v* tags, LoPro-RPGM-Translator-Setup.exe)."""
+import core
 import json
 import os
 import subprocess
@@ -64,4 +65,8 @@ def download_and_install(url: str, progress=None) -> None:
                 progress(got / total)
     flags = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/SP-"]
     creation = 0x00000008 | 0x00000200 if sys.platform == "win32" else 0  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+    try:
+        (core.app_dir() / "updating.flag").write_text("1")
+    except Exception:
+        pass
     subprocess.Popen([str(dst)] + flags, creationflags=creation, close_fds=True)

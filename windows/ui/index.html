@@ -85,7 +85,7 @@ td textarea.dirty{border-color:var(--gold)}
   <div class="rec-h">Недавние игры</div>
   <div id="recent"></div>
   <div id="upd" class="upd" hidden><b>Доступна версия <span id="updVer"></span></b><span id="updNote">Обновление установится поверх, настройки и переводы сохранятся.</span><button class="btn main" id="updBtn">Обновить</button></div>
-  <div class="ver"><span id="verTxt">Lo Pro RPGM Translator</span> · <a href="#" id="updCheck">проверить обновления</a></div>
+  <div class="ver"><span id="verTxt">Lo Pro RPGM Translator</span> · <a href="#" id="updCheck">проверить обновления</a> · <a href="#" id="logOpen">журнал ошибок</a></div>
 </aside>
 <main>
   <div class="empty" id="empty">
@@ -254,6 +254,44 @@ function detectLang(fs) {
   if (kana > 20) return 'ja'; if (hang > 20) return 'ko'; if (han > 20) return 'zh'; if (cyr > lat) return 'ru'; return 'en';
 }
 
+/* Game files travel over the program's local server: passing tens of MB through the window bridge froze the app. */
+let srv = null;
+async function srvUrl(path, game) {
+  if (!srv) { try { srv = await api.server_info(); } catch (e) { srv = {}; } }
+  if (!srv.port) return null;
+  return `http://127.0.0.1:${srv.port}${path}${path.includes('?') ? '&' : '?'}t=${srv.token}&game=${encodeURIComponent(game)}`;
+}
+async function readGameData(path) {
+  const out = {};
+  const list = await srvUrl('/app/list', path);
+  try {
+    if (!list) throw 0;
+    const names = await (await fetch(list)).json();
+    let i = 0;
+    const worker = async () => {
+      while (i < names.length) {
+        const k = names[i++];
+        try { out[k] = await (await fetch(await srvUrl('/app/file?name=' + encodeURIComponent(k.slice(5)), path))).json(); } catch (e) {}
+      }
+    };
+    await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+    return out;
+  } catch (e) {
+    const raw = await api.read_data(path);
+    for (const k in raw) { try { out[k] = JSON.parse(raw[k]); } catch (er) {} }
+    return out;
+  }
+}
+async function writeGameData(path, files) {
+  const url = await srvUrl('/app/write', path);
+  if (url) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(files) });
+      if (r.ok) return await r.json();
+    } catch (e) {}
+  }
+  return api.write_translation(path, files);
+}
 async function openGame(p) {
   if (running) return;
   let g;
@@ -265,8 +303,7 @@ async function openGame(p) {
   $('#gState').textContent = g.hasBackup ? 'переведена' : 'оригинал'; $('#gState').className = 'tag' + (g.hasBackup ? ' ok' : '');
   $('#play').disabled = !g.exe; $('#restore').disabled = !g.hasBackup;
   loadRecent();
-  const raw = await api.read_data(g.path); files = {};
-  for (const k in raw) { try { files[k] = JSON.parse(raw[k]); } catch (e) {} }
+  files = await readGameData(g.path);
   const lang = detectLang(files); $('#src').value = lang;
   refreshVoice(); syncVEng(); refreshCheats(); refreshLive();
   $('#gLang').textContent = 'язык: ' + $('#src').selectedOptions[0].textContent.toLowerCase();
@@ -290,7 +327,7 @@ async function loadMem() { memKey = $('#src').value + '-' + $('#tgt').value; try
 
 async function applyToGame(o) {
   const { out, report } = TR.apply(files, o, mem);
-  const r = await api.write_translation(game.path, out);
+  const r = await writeGameData(game.path, out);
   report.skipped.forEach(s => log('Файл оставлен без перевода (проверка не пройдена): ' + s));
   game.hasBackup = true; $('#gState').textContent = 'переведена'; $('#gState').className = 'tag ok'; $('#restore').disabled = false;
   return { report, written: r.written };
@@ -628,6 +665,9 @@ $('#updBtn').onclick = async () => {
   catch (e) { $('#updBtn').disabled = false; $('#updBtn').textContent = 'Обновить'; $('#updNote').textContent = 'Ошибка: ' + (e.message || e); }
 };
 
+window.addEventListener('error', e => { try { api && api.log_js(`${e.message} @ ${e.filename}:${e.lineno}`); } catch (er) {} });
+window.addEventListener('unhandledrejection', e => { try { api && api.log_js('promise: ' + ((e.reason && (e.reason.message || e.reason)) || '')); } catch (er) {} });
+document.addEventListener('click', e => { if (e.target.id === 'logOpen') { e.preventDefault(); api && api.open_log(); } });
 ready(async () => {
   api = pywebview.api;
   checkUpdate(false);

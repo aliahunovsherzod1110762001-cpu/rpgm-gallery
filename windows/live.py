@@ -5,7 +5,9 @@ Known phrases come from the game's translation memory instantly; new ones are tr
 away with priority. A background worker translates the rest of the game ahead of the player.
 """
 import json
+import secrets
 import threading
+import urllib.parse
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -82,6 +84,9 @@ class Server:
         self.games = {}
         self.httpd = None
         self.port = None
+        self.token = secrets.token_hex(16)
+        self.allowed = set()
+        self.ui_dir = None
         self.workers = {}
 
     def start(self):
@@ -178,12 +183,73 @@ class Server:
                 self.send_header("Access-Control-Max-Age", "86400")
                 self.end_headers()
 
+            def _app_req(self):
+                """Program window ↔ game files (big JSON goes over HTTP instead of the window bridge)."""
+                u = urllib.parse.urlparse(self.path)
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+                if q.get("t") != server.token:
+                    return None, None, None
+                game = q.get("game", "")
+                if game not in server.allowed:
+                    return None, None, None
+                return u.path, q, game
+
+            def _raw(self, code, body: bytes):
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_GET(self):
                 if self.path.startswith("/ping"):
                     return self._send(200, {"ok": True, "app": "Lo Pro RPGM Translator"})
+                if self.path.startswith("/ui/") and server.ui_dir:
+                    name = urllib.parse.unquote(urllib.parse.urlparse(self.path).path[4:])
+                    f = (server.ui_dir / name).resolve()
+                    if server.ui_dir.resolve() not in f.parents or not f.is_file():
+                        return self._send(404, {"error": "not found"})
+                    ct = {".html": "text/html", ".js": "application/javascript", ".css": "text/css",
+                          ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon"}.get(f.suffix.lower(), "application/octet-stream")
+                    b = f.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", ct + ("; charset=utf-8" if ct.startswith(("text", "application/j")) else ""))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(b)))
+                    self.end_headers()
+                    self.wfile.write(b)
+                    return
+                if self.path.startswith("/app/"):
+                    p, q, game = self._app_req()
+                    if p is None:
+                        return self._send(403, {"error": "forbidden"})
+                    src = core._src_dir(Path(game))
+                    if p == "/app/list":
+                        return self._send(200, sorted("data/" + f.name for f in src.iterdir()
+                                                      if f.is_file() and f.suffix.lower() == ".json"))
+                    if p == "/app/file":
+                        name = Path(q.get("name", "")).name
+                        f = src / name
+                        if not name.lower().endswith(".json") or not f.is_file():
+                            return self._send(404, {"error": "not found"})
+                        b = f.read_bytes()
+                        if b[:3] == b"\xef\xbb\xbf":
+                            b = b[3:]
+                        return self._raw(200, b)
                 self._send(404, {"error": "not found"})
 
             def do_POST(self):
+                if self.path.startswith("/app/write"):
+                    p, q, game = self._app_req()
+                    if p is None:
+                        return self._send(403, {"error": "forbidden"})
+                    try:
+                        n = int(self.headers.get("Content-Length") or 0)
+                        files = json.loads(self.rfile.read(n).decode("utf-8"))
+                        return self._send(200, core.write_translation(game, files))
+                    except Exception as e:
+                        return self._send(500, {"error": str(e)})
                 if not self.path.startswith("/tr"):
                     return self._send(404, {"error": "not found"})
                 try:
