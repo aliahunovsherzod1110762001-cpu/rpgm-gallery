@@ -12,6 +12,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 import wave
@@ -96,7 +97,7 @@ def extract(web_path: str) -> dict:
                             who = m.group(1)
                     if DYNAMIC.search(raw):
                         dynamic += 1
-                    elif say and raw not in seen:
+                    elif say and re.search(r"\w", say) and raw not in seen:
                         seen.add(raw)
                         text = f"{name}. {say}" if name else say
                         lines.append({"key": fnv(raw), "text": text, "speaker": who or ""})
@@ -361,38 +362,56 @@ def generate(web_path, engine, narrator, cast, rate, key="", progress=None, shou
         jobs.append((ln, v, sig, f))
     total, done, errors = len(jobs), 0, []
     lock = threading.Lock()
+    state = {"fails_in_row": 0, "pauses": 0, "fatal": None}
 
     def work(job):
         nonlocal done
         ln, v, sig, f = job
-        if should_stop():
+        if should_stop() or state["fatal"]:
             return
-        try:
-            synth(engine, v, ln["text"], rate, f, key, progress)
-            with lock:
-                meta[ln["key"]] = sig
-        except Exception as e:
-            with lock:
-                errors.append(f"{ln['text'][:40]}…: {e}")
+        last = None
+        for attempt in range(3):
+            if should_stop() or state["fatal"]:
+                return
+            try:
+                synth(engine, v, ln["text"], rate, f, key, progress)
+                with lock:
+                    meta[ln["key"]] = sig
+                    state["fails_in_row"] = 0
+                last = None
+                break
+            except Exception as e:
+                last = e
+                time.sleep(1.5 * (attempt + 1))
         with lock:
             done += 1
+            if last is not None:
+                errors.append(f"{ln['text'][:40]}…: {last}")
+                state["fails_in_row"] += 1
             if progress and (done % 5 == 0 or done == total):
-                progress(f"Озвучиваю реплики: {done} из {total}", done / max(1, total))
+                progress(f"Озвучиваю реплики: {done} из {total}" + (f" · пропущено {len(errors)}" if errors else ""), done / max(1, total))
             if done % 50 == 0:
                 meta_f.write_text(json.dumps(meta), "utf-8")
-        if len(errors) > 20 and engine != "piper":
-            raise RuntimeError(errors[-1])
+            pause = state["fails_in_row"] >= 10
+            if pause:
+                state["fails_in_row"] = 0
+                state["pauses"] += 1
+                if state["pauses"] > 3:
+                    state["fatal"] = f"Сервис перестал отвечать: {last}"
+        if pause and not state["fatal"]:
+            if progress:
+                progress("Сервис ограничил запросы — пауза 30 секунд, потом продолжу сам…", None)
+            time.sleep(30)
 
-    workers = {"edge": 4, "eleven": 2}.get(engine, 1)
+    workers = {"edge": 3, "eleven": 2}.get(engine, 1)
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        for r in ex.map(work, jobs):
-            pass
+        list(ex.map(work, jobs))
     # index of available keys (the plugin loads it once)
     keys = [ln["key"] for ln in info["lines"] if (out_dir / (ln["key"] + ".ogg")).is_file()]
     meta_f.write_text(json.dumps(meta), "utf-8")
     (out_dir / "index.json").write_text(json.dumps(keys), "utf-8")
     return {"lines": len(info["lines"]), "made": done - len(errors), "reused": len(info["lines"]) - total,
-            "errors": errors[:10], "dynamic": info["dynamic"], "ready": len(keys)}
+            "errors": errors[:10], "failed": len(errors), "fatal": state["fatal"], "dynamic": info["dynamic"], "ready": len(keys)}
 
 
 def remove_files(web_path):

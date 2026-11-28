@@ -528,7 +528,9 @@ $('#vGen').onclick = async () => {
   $('#vStage').textContent = 'Готовлю реплики…';
   try {
     const r = await api.tts_generate(game.path, vEng(), $('#vVoice').value, cast, $('#vRate').value, $('#vKey').value.trim(), vParams());
-    $('#vHint').textContent = `${r.stopped ? 'Остановлено' : 'Готово'}: озвучено реплик ${r.ready} из ${r.lines} (новых ${r.made}, уже было ${r.reused}).` + (r.errors.length ? ' Ошибки: ' + r.errors.slice(0, 3).join('; ') : '') + ' Запускайте игру — F7 вкл/выкл.';
+    $('#vHint').textContent = `${r.fatal ? 'Прервано' : r.stopped ? 'Остановлено' : 'Готово'}: озвучено реплик ${r.ready} из ${r.lines} (новых ${r.made}, уже было ${r.reused}).`
+      + (r.failed ? ` Не удалось озвучить ${r.failed} — их прочитает голос Windows; нажмите «Озвучить игру» ещё раз, чтобы попробовать снова.` : '')
+      + (r.fatal ? ' ' + r.fatal + '.' : '') + ' Запускайте игру — F7 вкл/выкл.';
     refreshVoice();
   } catch (er) { $('#vHint').textContent = 'Ошибка: ' + (er.message || er); }
   $('#vRun').hidden = true; $('#vGen').disabled = false;
