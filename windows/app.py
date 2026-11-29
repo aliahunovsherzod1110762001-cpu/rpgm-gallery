@@ -435,6 +435,8 @@ def selftest(out_file):
         with ThreadPoolExecutor(1) as ex:
             return ex.submit(lambda: dur(voices.preview("silero", sp, txt, 1.0, "", 1.1, {"sent": 200}))).result()
     run("silero long text in a worker thread", long_in_thread)
+    run("silero latin+digits", lambda: dur(voices.preview("silero", sp, "Yuki: I have 25 HP!", 1.0)))
+    run("silero no russian", lambda: dur(voices.preview("silero", sp, "こんにちは……", 1.0)))
     run("silero pitch", lambda: dur(voices.preview("silero", sp, "Привет!\nКак дела?", 1.2, "", 1.15, {"line": 600})))
     Path(out_file).write_text("\n".join(lines), "utf-8")
 

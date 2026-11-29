@@ -161,7 +161,7 @@ td textarea.dirty{border-color:var(--gold)}
           <label class="f" id="vKeyBox" hidden>Ключ ElevenLabs<input type="password" id="vKey" placeholder="sk_…"></label>
         </div>
         <div class="grid" style="margin-top:12px">
-          <label class="f"><span id="vVoiceL">Голос</span><select id="vVoice"></select></label>
+          <label class="f"><span id="vVoiceL">Голос</span><div style="display:flex;gap:6px"><select id="vVoice" style="flex:1;min-width:0"></select><button class="btn" id="vTestNear" type="button" title="Прослушать этот голос">▶</button></div></label>
           <label class="f">Скорость: <span id="vRateT">1.0</span><input type="range" id="vRate" min="0.5" max="2" step="0.1" value="1"></label>
           <label class="f">Тон голоса: <span id="vPitchT">1.0</span><input type="range" id="vPitch" min="0.5" max="1.5" step="0.05" value="1"></label>
           <label class="f">Громкость: <span id="vVolT">100%</span><input type="range" id="vVol" min="0.1" max="1" step="0.1" value="1"></label>
@@ -407,6 +407,7 @@ function vParams() {
     delay: ms('#vDelay'), linePause: ms('#vLineP'), sentPause: ms('#vSentP'),
     names: String($('#vNames').checked), choices: String($('#vChoices').checked), stop: String($('#vStop').checked), perChar: String($('#vPer').checked) };
 }
+$('#vTestNear').onclick = e => { e.preventDefault(); $('#vTest').onclick(); };
 $('#vTest').onclick = () => {
   if (vEng() !== 'windows') { preview($('#vVoice').value, $('#vTest')); return; }
   if (!synth) return; synth.cancel();
@@ -623,10 +624,11 @@ $('#vKey').addEventListener('change', () => { saveSettings(); if (vEng() === 'el
 let player = null;
 async function preview(voiceId, btn) {
   if (!voiceId) return;
-  const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', ja: 'こんにちは！キャラクターの声はこうなります。', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[voiceLang().slice(0, 2)] || 'Hello!';
+  const vl = vEng() === 'silero' ? 'ru' : voiceLang().slice(0, 2);   // Silero reads Russian only
+  const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', ja: 'こんにちは！キャラクターの声はこうなります。', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[vl] || 'Hello!';
   const old = btn.textContent; btn.textContent = '…'; btn.disabled = true;
   if (!(await ensureVoice(voiceId))) { btn.textContent = old; btn.disabled = false; return; }
-  try { const url = await api.tts_preview(vEng(), voiceId, sample + (vPauses().line ? '\n' + ({ ru: 'А это вторая строка.' }[voiceLang().slice(0, 2)] || 'And this is the second line.') : ''), $('#vRate').value, $('#vKey').value.trim(), $('#vPitch').value, vPauses()); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
+  try { const url = await api.tts_preview(vEng(), voiceId, sample + (vPauses().line ? '\n' + ({ ru: 'А это вторая строка.' }[vl] || 'And this is the second line.') : ''), $('#vRate').value, $('#vKey').value.trim(), $('#vPitch').value, vPauses()); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
   catch (er) { $('#vHint').textContent = 'Ошибка: ' + (er.message || er); }
   btn.textContent = old; btn.disabled = false;
 }

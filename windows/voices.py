@@ -22,6 +22,7 @@ from pathlib import Path
 
 import audiofx
 import core
+import rutext
 import silero
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RPGM-Translator"
@@ -356,6 +357,11 @@ def silero_voices(lang):
 
 
 def silero_raw(text, voice, rate, pitch, progress=None):
+    import numpy as np
+    text = rutext.normalize(text)
+    if not rutext.speakable(text):
+        # nothing Russian to read (e.g. only "…" or Japanese): a short pause instead of an error
+        return np.zeros(int(silero.SR * 0.3), np.float32), silero.SR
     tmp = _tmp(".wav")
     try:
         silero.synth(text, voice, tmp, progress)

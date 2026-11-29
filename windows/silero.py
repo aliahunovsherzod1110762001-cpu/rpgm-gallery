@@ -257,7 +257,10 @@ class _Worker:
                 raise RuntimeError("Silero неожиданно завершился")
             r = json.loads(ln)
             if not r.get("ok"):
-                raise RuntimeError("Silero: " + r.get("error", "ошибка"))
+                err = r.get("error", "ошибка")
+                if "ValueError" in err and "process_simple_text" in err:
+                    raise RuntimeError("Silero не смог прочитать этот текст (в нём нет русских слов)")
+                raise RuntimeError("Silero: " + err.strip().splitlines()[-1][-200:])
 
 
 WORKER_PROC = _Worker()
