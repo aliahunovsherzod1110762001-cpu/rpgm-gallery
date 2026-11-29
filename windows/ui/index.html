@@ -209,6 +209,16 @@ td textarea.dirty{border-color:var(--gold)}
           <label class="f">Пауза между предложениями, мс<input type="number" id="vSentP" min="0" max="5000" step="100" value="0"></label>
         </div>
         <div class="note" style="margin-top:4px">0 — без пауз, как прочитает голос. 1000 мс = 1 секунда. Паузы между строками и предложениями вшиваются в файлы озвучки — после изменения нажмите «Озвучить игру» ещё раз.</div>
+        <details id="pronBox" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">🗣 Произношение <span id="pronInfo" style="font-weight:400;color:var(--dim);font-size:13px"></span></summary>
+          <div class="note" style="margin:6px 0">Правила замены перед чтением, по одному в строке. <b>слово = замена</b> — целое слово, без учёта регистра. <b>/шаблон/ = замена</b> — регулярное выражение, <b>$1</b> — найденная часть (флаг <b>i</b> после шаблона — без учёта регистра). Строки с <b>#</b> — комментарии.</div>
+          <textarea id="vPron" rows="5" spellcheck="false" style="width:100%;resize:vertical;font:13px Consolas,monospace;background:#14161b;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px" placeholder="HP = здоровье&#10;Yuki = Юки&#10;/([а-яА-ЯёЁa-zA-Z]{2,})\./ = $1 ."></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center">
+            <button class="btn" id="pronDot" type="button" title="Голоса читают «пол.» как сокращение и съедают паузу — правило ставит пробел перед точкой у слов из 2+ букв (г., т., А. С. не трогает)">+ Правило для «слово.»</button>
+            <input type="text" id="pronTry" placeholder="Проверить на фразе: Он упал на пол. 25 HP" style="flex:1;min-width:200px">
+            <button class="btn" id="pronTryBtn" type="button">Показать</button>
+          </div>
+          <div id="pronOut" class="note" style="margin-top:6px;white-space:pre-wrap"></div>
+        </details>
         <div class="chks">
           <label class="chk"><input type="checkbox" id="vPer" checked>Разные голоса для персонажей</label>
           <label class="chk"><input type="checkbox" id="vNames" checked>Читать имя говорящего</label>
@@ -322,7 +332,7 @@ async function rtpRefresh() {
   $('#rRtp').innerHTML = s.items.map(i => `${i.installed ? '<b style="color:#5fd38d">✓</b>' : '<b style="color:#ff7a7a">✕</b>'} ${esc(i.title)} — ${i.installed ? 'установлен' : 'не установлен'}${!i.official && !i.installed ? ' (нестандартный RTP — его даёт автор игры)' : ''}`).join('<br>');
   const miss = s.missing.filter(i => i.official);
   $('#rInstall').hidden = !miss.length;
-  $('#rInstall').textContent = `Установить ${miss.length ? miss[0].title : 'RTP'} (~${s.size} МБ)`;
+  $('#rInstall').textContent = `Установить ${miss.length ? miss[0].title : 'RTP'}`;
 }
 window.onRtpProgress = (msg, frac) => {
   $('#rDl').hidden = false; $('#rDl').className = 'dl'; $('#rDlText').textContent = msg;
@@ -542,12 +552,29 @@ $('#vVol').oninput = () => $('#vVolT').textContent = Math.round($('#vVol').value
 $('#vPitch').oninput = () => $('#vPitchT').textContent = (+$('#vPitch').value).toFixed(2);
 const ms = id => String(Math.max(0, Math.min(5000, parseInt($(id).value, 10) || 0)));
 function vPauses() { return { line: +ms('#vLineP'), sent: +ms('#vSentP') }; }
-function saveVoicePrefs() { api && api.set_settings({ vRate: $('#vRate').value, vPitch: $('#vPitch').value, vDelay: ms('#vDelay'), vLineP: ms('#vLineP'), vSentP: ms('#vSentP') }); }
-['#vRate', '#vPitch', '#vDelay', '#vLineP', '#vSentP'].forEach(id => $(id).addEventListener('change', saveVoicePrefs));
+function saveVoicePrefs() { api && api.set_settings({ vPron: $('#vPron').value, vRate: $('#vRate').value, vPitch: $('#vPitch').value, vDelay: ms('#vDelay'), vLineP: ms('#vLineP'), vSentP: ms('#vSentP') }); }
+['#vRate', '#vPitch', '#vDelay', '#vLineP', '#vSentP', '#vPron'].forEach(id => $(id).addEventListener('change', saveVoicePrefs));
+async function pronCheck() {
+  const r = await api.pron_check($('#vPron').value).catch(() => null); if (!r) return;
+  $('#pronInfo').textContent = r.rules ? `— правил: ${r.rules}` : '';
+  $('#pronOut').textContent = r.errors.length ? '✕ ' + r.errors.join('\n✕ ') : '';
+  $('#pronOut').style.color = r.errors.length ? '#ff7a7a' : '';
+}
+$('#vPron').addEventListener('input', () => { clearTimeout(pronCheck.t); pronCheck.t = setTimeout(pronCheck, 400); });
+$('#pronDot').onclick = () => {
+  const rule = '/([а-яА-ЯёЁa-zA-Z]{2,})\\./ = $1 .';
+  if (!$('#vPron').value.includes(rule)) $('#vPron').value = ($('#vPron').value.trim() ? $('#vPron').value.replace(/\s+$/, '') + '\n' : '') + rule;
+  pronCheck(); saveVoicePrefs();
+};
+$('#pronTryBtn').onclick = async () => {
+  const t = $('#pronTry').value || 'Он упал на пол. Затем А. С. Пушкин дал 25 HP.';
+  const r = await api.pron_try($('#vPron').value, t);
+  $('#pronOut').style.color = ''; $('#pronOut').textContent = 'Голос прочитает: ' + r;
+};
 function vParams() {
   const v = voices.find(x => x.name === $('#vVoice').value);
   return { lang: v ? v.lang : $('#tgt').value, voice: $('#vVoice').value, rate: $('#vRate').value, pitch: $('#vPitch').value, volume: $('#vVol').value,
-    delay: ms('#vDelay'), linePause: ms('#vLineP'), sentPause: ms('#vSentP'),
+    delay: ms('#vDelay'), linePause: ms('#vLineP'), sentPause: ms('#vSentP'), pron: $('#vPron').value,
     names: String($('#vNames').checked), choices: String($('#vChoices').checked), stop: String($('#vStop').checked), perChar: String($('#vPer').checked) };
 }
 $('#vTestNear').onclick = e => { e.preventDefault(); $('#vTest').onclick(); };
@@ -557,7 +584,8 @@ $('#vTest').onclick = () => {
   const v = voices.find(x => x.name === $('#vVoice').value);
   const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[(v ? v.lang : $('#tgt').value).slice(0, 2)] || 'Hello!';
   const u = new SpeechSynthesisUtterance(sample); if (v) { u.voice = v; u.lang = v.lang; }
-  u.rate = +$('#vRate').value; u.pitch = +$('#vPitch').value; u.volume = +$('#vVol').value; synth.speak(u);
+  u.rate = +$('#vRate').value; u.pitch = +$('#vPitch').value; u.volume = +$('#vVol').value;
+  api.pron_try($('#vPron').value, sample).then(t => { u.text = t; }).catch(() => {}).then(() => synth.speak(u));
 };
 async function refreshVoice() {
   if (!game) return;
@@ -573,6 +601,7 @@ async function refreshVoice() {
   if (p.rate) { $('#vRate').value = p.rate; $('#vRate').oninput(); }
   if (p.volume) { $('#vVol').value = p.volume; $('#vVol').oninput(); }
   if (p.pitch) { $('#vPitch').value = p.pitch; $('#vPitch').oninput(); }
+  if (p.pron != null && p.pron !== '') { $('#vPron').value = p.pron; pronCheck(); }
   if (p.delay != null) $('#vDelay').value = p.delay;
   if (p.linePause != null) $('#vLineP').value = p.linePause;
   if (p.sentPause != null) $('#vSentP').value = p.sentPause;
@@ -805,7 +834,7 @@ async function preview(voiceId, btn) {
   const sample = { ru: 'Привет! Так будут звучать реплики персонажей.', en: 'Hello! This is how the characters will sound.', ja: 'こんにちは！キャラクターの声はこうなります。', uk: 'Привіт! Так звучатимуть репліки персонажів.' }[vl] || 'Hello!';
   const old = btn.textContent; btn.textContent = '…'; btn.disabled = true;
   if (!(await ensureVoice(voiceId))) { btn.textContent = old; btn.disabled = false; return; }
-  try { const url = await api.tts_preview(vEng(), voiceId, sample + (vPauses().line ? '\n' + ({ ru: 'А это вторая строка.' }[vl] || 'And this is the second line.') : ''), $('#vRate').value, $('#vKey').value.trim(), $('#vPitch').value, vPauses()); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
+  try { const url = await api.tts_preview(vEng(), voiceId, sample + (vPauses().line ? '\n' + ({ ru: 'А это вторая строка.' }[vl] || 'And this is the second line.') : ''), $('#vRate').value, $('#vKey').value.trim(), $('#vPitch').value, vPauses(), $('#vPron').value); if (player) player.pause(); player = new Audio(url); player.volume = +$('#vVol').value; player.play(); }
   catch (er) { $('#vHint').textContent = 'Ошибка: ' + (er.message || er); }
   btn.textContent = old; btn.disabled = false;
 }
@@ -921,6 +950,7 @@ ready(async () => {
   if (st.vDelay != null) $('#vDelay').value = st.vDelay;
   if (st.vLineP != null) $('#vLineP').value = st.vLineP;
   if (st.vSentP != null) $('#vSentP').value = st.vSentP;
+  if (st.vPron) { $('#vPron').value = st.vPron; setTimeout(pronCheck, 0); }
   syncEng(); loadRecent();
 });
 }

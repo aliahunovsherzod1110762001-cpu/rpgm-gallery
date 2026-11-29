@@ -338,8 +338,17 @@ class Api:
             UI.push("onVoiceDl", msg, frac)
         return voices.prepare(engine, voice, progress)
 
-    def tts_preview(self, engine, voice, text, rate, key="", pitch=1, pauses=None):
-        return voices.preview(engine, voice, text, float(rate), key, float(pitch or 1), pauses or {})
+    def tts_preview(self, engine, voice, text, rate, key="", pitch=1, pauses=None, pron=""):
+        return voices.preview(engine, voice, text, float(rate), key, float(pitch or 1), pauses or {}, pron or "")
+
+    def pron_check(self, src):
+        import pron
+        rules, errors = pron.parse(src or "")
+        return {"rules": len(rules), "errors": errors}
+
+    def pron_try(self, src, text):
+        import pron
+        return pron.apply(text, pron.parse(src or "")[0])
 
     def tts_stop(self):
         Api._tts_stop = True
@@ -357,7 +366,7 @@ class Api:
         if tmap:
             log(f"озвучка по живому переводу: переведённых реплик {len(tmap)}")
         r = voices.generate(path, engine, narrator, cast or {}, float(rate), key, progress, lambda: Api._tts_stop,
-                            float(pp.get("pitch") or 1), pauses, tmap)
+                            float(pp.get("pitch") or 1), pauses, tmap, pp.get("pron") or "")
         log(f"озвучка готова: {r.get('ready')} из {r.get('lines')}, пропущено {r.get('failed')}" + (f", прервано: {r['fatal']}" if r.get("fatal") else "")
             + ("".join("\n   - " + e for e in r.get("errors") or [])))
         params = dict(params or {})

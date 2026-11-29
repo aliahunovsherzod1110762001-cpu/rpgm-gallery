@@ -21,6 +21,7 @@
  * @param delay
  * @param linePause
  * @param sentPause
+ * @param pron
  */
 (function () {
   'use strict';
@@ -37,6 +38,33 @@
     files: P.files === 'true', fallback: P.fallback !== 'false',
     delay: num(P.delay, 0), linePause: num(P.linePause, 0), sentPause: num(P.sentPause, 0)
   };
+  /* «Произношение»: "слово = замена" (whole word) or "/шаблон/флаги = замена" ($1 …). */
+  var rules = (function (src) {
+    var out = [], L = 'A-Za-z\u00C0-\u024F\u0400-\u04FF0-9_';
+    String(src || '').split(/\r?\n/).forEach(function (line) {
+      var s = line.replace(/^\s+|\s+$/g, ''), m;
+      if (!s || s.charAt(0) === '#') return;
+      try {
+        if ((m = /^\/(.+)\/([a-z]*)\s*=\s?(.*)$/.exec(s))) {
+          var fl = m[2].replace(/[^imsu]/g, '') + 'g';
+          out.push({ rx: new RegExp(m[1], fl), to: m[3] });
+        } else if (s.indexOf('=') > 0) {
+          var left = s.slice(0, s.indexOf('=')).replace(/\s+$/, ''), to = s.slice(s.indexOf('=') + 1).replace(/^\s+|\s+$/g, '');
+          var esc = left.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+          var a = /[A-Za-z0-9\u00C0-\u04FF]/.test(left.charAt(0)), b = /[A-Za-z0-9\u00C0-\u04FF]/.test(left.charAt(left.length - 1));
+          out.push({ rx: new RegExp((a ? '(^|[^' + L + '])' : '()') + esc + (b ? '(?=[^' + L + ']|$)' : ''), 'gi'), to: to, word: true });
+        }
+      } catch (e) {}
+    });
+    return out;
+  })(P.pron);
+  function pron(text) {
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      try { text = r.word ? text.replace(r.rx, function (m0, pre) { return pre + r.to; }) : text.replace(r.rx, r.to); } catch (e) {}
+    }
+    return text;
+  }
   var timer = 0, token = 0;   // pending pause / queued pieces belong to one message
   function later(ms, fn) { var t = token; timer = setTimeout(function () { if (t === token) fn(); }, Math.max(0, ms)); }
   var on = true;
@@ -137,6 +165,7 @@
   function say(text, queue, who) {
     if (!on || !text || !synth) return;
     try {
+      text = pron(text);
       if (!queue) stopAll();
       var c = castFor(who), list = pieces(text), t = token;
       if (list.length < 2) { synth.speak(utter(text.replace(/\n/g, ' '), c)); return; }

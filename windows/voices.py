@@ -22,6 +22,7 @@ from pathlib import Path
 
 import audiofx
 import core
+import pron as pronmod
 import rutext
 import silero
 
@@ -530,8 +531,10 @@ def synth(engine, voice, text, rate, out: Path, key="", progress=None, pitch=1.0
     os.replace(tmp, out)
 
 
-def preview(engine, voice, text, rate, key="", pitch=1.0, pauses=None):
+def preview(engine, voice, text, rate, key="", pitch=1.0, pauses=None, pron=""):
     """Returns a data: URL with an OGG sample, for the app's ▶ button."""
+    if pron:
+        text = pronmod.apply(text, pronmod.parse(pron)[0])
     tmp = _tmp(".ogg")
     try:
         synth(engine, voice, text, rate, Path(tmp), key, None, pitch, pauses)
@@ -547,7 +550,7 @@ def voice_dir(web_path) -> Path:
 
 
 def generate(web_path, engine, narrator, cast, rate, key="", progress=None, should_stop=lambda: False, pitch=1.0, pauses=None,
-             translated=None):
+             translated=None, pron=""):
     """cast: {speaker: voice_id}. Returns counts. Existing identical files are reused.
 
     translated: {key of the original message: translated message} for live translation, where the
@@ -573,6 +576,9 @@ def generate(web_path, engine, narrator, cast, rate, key="", progress=None, shou
     except Exception:
         meta = {}
     jobs = []
+    rules = pronmod.parse(pron)[0] if pron and pron.strip() else []
+    if rules:
+        info = dict(info, lines=[dict(ln, text=pronmod.apply(ln["text"], rules)) for ln in info["lines"]])
     for ln in info["lines"]:
         v = cast.get(ln["speaker"]) or narrator
         flat = re.sub(r"\s+", " ", ln["text"]).strip()

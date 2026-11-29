@@ -143,10 +143,11 @@ def download_pack(engine: str, progress=None) -> Path:
     return setups[0]
 
 
-def install(engine: str, progress=None, args: str = "") -> dict:
+def install(engine: str, progress=None, args: str = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") -> dict:
+    """All three official RTPs are Inno Setup installers: they install silently (Windows asks for admin rights once)."""
     exe = download_pack(engine, progress)
     if progress:
-        progress("Открыт установщик RTP — нажмите «Next/Install» и дождитесь окончания…", None)
+        progress("Устанавливаю RTP… Если Windows спросит разрешение — нажмите «Да».", None)
     code = _run_elevated(exe, args)
     name = PACKS[engine][1]
     ok = bool(installed_path(engine, name))
