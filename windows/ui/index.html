@@ -76,9 +76,33 @@ td textarea.dirty{border-color:var(--gold)}
 .ph{color:var(--gold);font-weight:600}
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;color:var(--dim)}
 [hidden]{display:none!important}
+#ov{position:fixed;inset:0;background:rgba(8,10,20,.72);display:flex;align-items:center;justify-content:center;z-index:999}
+#ov[hidden]{display:none}
+#ov .card{width:min(560px,90vw);padding:22px 24px}
+#ov .ring{width:34px;height:34px;border:4px solid rgba(255,255,255,.15);border-top-color:#ffd54a;border-radius:50%;animation:ring 0.9s linear infinite;flex:none}
+#ov.err .ring,#ov.err .dl{display:none}
+@keyframes ring{to{transform:rotate(360deg)}}
+#ovSteps{margin:12px 0 0;padding:0;list-style:none;font-size:13px;color:var(--dim)}
+#ovSteps li{margin:3px 0}
+#ovSteps li.done::before{content:"✓ ";color:#5fd38d}
+#ovSteps li.cur{color:var(--fg,#fff)}
+#ovSteps li.cur::before{content:"▸ ";color:#ffd54a}
+#ovWarn{margin-top:12px;font-size:13px;color:#ffb74a}
+#ov.err #ovWarn{color:#ff7a7a}
 </style>
 </head>
 <body>
+<div id="ov" hidden><div class="card">
+  <div style="display:flex;gap:14px;align-items:center"><div class="ring"></div><div style="flex:1;min-width:0">
+    <b id="ovTitle" style="font-size:16px">Открываю игру…</b>
+    <div id="ovSub" style="font-size:13px;color:var(--dim);margin-top:3px"></div></div>
+    <span id="ovTime" style="font-size:13px;color:var(--dim)">0 с</span></div>
+  <div class="dl" style="margin-top:12px"><div class="bar"><i id="ovBar" class="spin"></i></div></div>
+  <ul id="ovSteps"></ul>
+  <div id="ovWarn" hidden></div>
+  <div id="ovBtns" style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end" hidden>
+    <button class="btn" id="ovLog">Журнал ошибок</button><button class="btn" id="ovClose">Закрыть</button></div>
+</div></div>
 <aside>
   <div class="brand">Lo Pro <span>RPGM Translator</span></div>
   <button class="btn main open" id="openBtn">＋ Открыть игру</button>
@@ -261,17 +285,62 @@ async function srvUrl(path, game) {
   if (!srv.port) return null;
   return `http://127.0.0.1:${srv.port}${path}${path.includes('?') ? '&' : '?'}t=${srv.token}&game=${encodeURIComponent(game)}`;
 }
+/* Loading window: every step is visible; a slow step says so instead of looking frozen; errors are shown, not swallowed. */
+const OV = {
+  t0: 0, last: 0, step: '', timer: 0, stepT: 0,
+  open(title) {
+    this.t0 = this.last = Date.now(); this.step = ''; $('#ovLog').hidden = false;
+    $('#ov').hidden = false; $('#ov').classList.remove('err'); $('#ovTitle').textContent = title;
+    $('#ovSteps').innerHTML = ''; $('#ovWarn').hidden = true; $('#ovBtns').hidden = true; $('#ovSub').textContent = '';
+    this.bar(null);
+    clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 1000); this.tick();
+  },
+  go(text) {
+    const cur = $('#ovSteps li.cur');
+    if (cur) { cur.className = 'done'; cur.textContent += ` — ${((Date.now() - this.stepT) / 1000).toFixed(1)} с`; this.logStep(); }
+    const li = document.createElement('li'); li.className = 'cur'; li.textContent = text; $('#ovSteps').append(li);
+    this.step = text; this.stepT = this.last = Date.now(); $('#ovSub').textContent = ''; this.bar(null); $('#ovWarn').hidden = true;
+  },
+  sub(text, frac) { $('#ovSub').textContent = text; this.last = Date.now(); if (frac != null) this.bar(frac); $('#ovWarn').hidden = true; },
+  bar(frac) { const b = $('#ovBar'); b.classList.toggle('spin', frac == null); b.style.width = frac == null ? '' : Math.round(frac * 100) + '%'; },
+  logStep() { try { api.log_js(`открытие игры: «${this.step}» ${Date.now() - this.stepT} мс`); } catch (e) {} },
+  tick() {
+    const s = Math.round((Date.now() - this.t0) / 1000); $('#ovTime').textContent = s + ' с';
+    const idle = (Date.now() - this.last) / 1000;
+    if (idle > 20 && $('#ov').className !== 'err') {
+      $('#ovWarn').hidden = false; $('#ovBtns').hidden = false;
+      $('#ovWarn').textContent = `Шаг «${this.step}» идёт уже ${Math.round(idle)} с без изменений. Большие игры открываются дольше — подождите ещё немного. Если ничего не меняется больше минуты, откройте журнал ошибок.`;
+    }
+  },
+  done() { const cur = $('#ovSteps li.cur'); if (cur) this.logStep(); clearInterval(this.timer); $('#ov').hidden = true; },
+  fail(err, title, plain) {
+    clearInterval(this.timer); this.tick();
+    const msg = (err && (err.message || err)) || 'неизвестная ошибка';
+    try { api.log_js(`открытие игры: ${plain ? '' : 'ошибка на шаге «' + this.step + '»: '}${msg}`); } catch (e) {}
+    $('#ov').classList.add('err'); $('#ovTitle').textContent = title || 'Не удалось открыть игру';
+    $('#ovWarn').hidden = false; $('#ovWarn').textContent = plain ? msg : `Шаг: ${this.step}\nОшибка: ${msg}`; $('#ovWarn').style.whiteSpace = 'pre-wrap';
+    $('#ovBtns').hidden = false; $('#ovLog').hidden = !!plain;
+  }
+};
+$('#ovClose').onclick = () => { clearInterval(OV.timer); $('#ov').hidden = true; };
+$('#ovLog').onclick = () => api.open_log();
 async function readGameData(path) {
   const out = {};
   const list = await srvUrl('/app/list', path);
   try {
     if (!list) throw 0;
     const names = await (await fetch(list)).json();
-    let i = 0;
+    let i = 0, done = 0, bytes = 0;
     const worker = async () => {
       while (i < names.length) {
         const k = names[i++];
-        try { out[k] = await (await fetch(await srvUrl('/app/file?name=' + encodeURIComponent(k.slice(5)), path))).json(); } catch (e) {}
+        try {
+          const txt = await (await fetch(await srvUrl('/app/file?name=' + encodeURIComponent(k.slice(5)), path))).text();
+          bytes += txt.length; out[k] = JSON.parse(txt);
+        } catch (e) {}
+        done++;
+        OV.sub(`${done} из ${names.length} файлов · ${(bytes / 1048576).toFixed(1)} МБ · ${k.slice(5)}`, done / names.length);
+        await new Promise(r => setTimeout(r, 0));   // let the window redraw between files
       }
     };
     await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
@@ -294,20 +363,39 @@ async function writeGameData(path, files) {
 }
 async function openGame(p) {
   if (running) return;
+  OV.open('Открываю игру…');
   let g;
-  try { g = await api.open_game(p); } catch (e) { alert(e.message || e); return; }
-  if (!g.ok) { $('#empty').hidden = false; $('#gameView').hidden = true; $('#empty').querySelector('p').textContent = g.message; return; }
-  game = g; files = null;
-  $('#empty').hidden = true; $('#gameView').hidden = false; $('#run').hidden = true;
-  $('#gTitle').textContent = g.title; $('#gEngine').textContent = 'RPG Maker ' + g.engine; $('#gPath').textContent = g.path;
-  $('#gState').textContent = g.hasBackup ? 'переведена' : 'оригинал'; $('#gState').className = 'tag' + (g.hasBackup ? ' ok' : '');
-  $('#play').disabled = !g.exe; $('#restore').disabled = !g.hasBackup;
-  loadRecent();
-  files = await readGameData(g.path);
-  const lang = detectLang(files); $('#src').value = lang;
-  refreshVoice(); syncVEng(); refreshCheats(); refreshLive();
-  $('#gLang').textContent = 'язык: ' + $('#src').selectedOptions[0].textContent.toLowerCase();
-  showTab('tr');
+  try {
+    OV.go('Ищу игру в папке');
+    OV.sub(p);
+    g = await api.open_game(p);
+    if (!g.ok) {
+      OV.fail(g.message + (g.engine === '?' ? '\n\nВыберите папку, где лежит сама игра: в ней есть Game.exe и папка www (или папки js и data).' : ''),
+              g.engine === '?' ? 'В этой папке нет игры' : 'Эта игра не поддерживается', true);
+      if (!game) { $('#empty').hidden = false; $('#gameView').hidden = true; $('#empty').querySelector('p').textContent = g.message; }
+      return;
+    }
+    game = g; files = null;
+    $('#empty').hidden = true; $('#gameView').hidden = false; $('#run').hidden = true;
+    $('#gTitle').textContent = g.title; $('#gEngine').textContent = 'RPG Maker ' + g.engine; $('#gPath').textContent = g.path;
+    $('#gState').textContent = g.hasBackup ? 'переведена' : 'оригинал'; $('#gState').className = 'tag' + (g.hasBackup ? ' ok' : '');
+    $('#play').disabled = !g.exe; $('#restore').disabled = !g.hasBackup;
+    $('#ovTitle').textContent = 'Открываю «' + (g.title || 'игру') + '»';
+    loadRecent();
+    OV.go('Читаю файлы игры');
+    files = await readGameData(g.path);
+    OV.go('Определяю язык игры');
+    await new Promise(r => setTimeout(r, 0));
+    const lang = detectLang(files); $('#src').value = lang;
+    $('#gLang').textContent = 'язык: ' + $('#src').selectedOptions[0].textContent.toLowerCase();
+    OV.go('Проверяю озвучку, чит-панель и живой перевод');
+    await Promise.all([refreshVoice(), refreshCheats(), refreshLive()].map(x => Promise.resolve(x).catch(e => api.log_js('refresh: ' + (e.message || e)))));
+    showTab('tr');
+    OV.done();
+    syncVEng();   // voice list and characters load in the background with their own status line
+  } catch (e) {
+    OV.fail(e);
+  }
 }
 $('#folderBtn').onclick = () => game && api.open_folder(game.path);
 $('#play').onclick = () => game && api.launch(game.exe);
@@ -591,7 +679,9 @@ async function loadNeural() {
   dl(vlist.length ? 'ok' : 'err', vlist.length ? `✓ Голосов доступно: ${vlist.length}` : '✕ Для этого языка нет голосов', 1);
   const opt = vlist.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
   $('#vVoice').innerHTML = opt || '<option value="">Нет голосов для этого языка</option>';
+  dl('busy', 'Ищу реплики персонажей в игре…', null);
   const saved = await api.tts_cast(game.path).catch(() => null);
+  if (vEng() === e) dl(vlist.length ? 'ok' : 'err', vlist.length ? `✓ Голосов доступно: ${vlist.length}` + (saved ? ` · реплик в игре: ${saved.total || (saved.speakers || []).reduce((a, s) => a + (s.lines || 0), 0)}` : '') : '✕ Для этого языка нет голосов', 1);
   castSpeakers = saved ? saved.speakers : [];
   const sv = (saved && saved.saved && saved.saved.engine === e) ? saved.saved : {};
   if (sv.narrator && vlist.some(v => v.id === sv.narrator)) $('#vVoice').value = sv.narrator;

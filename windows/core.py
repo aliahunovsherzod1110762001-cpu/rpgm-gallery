@@ -6,6 +6,7 @@ This module finds the game, keeps an untouched backup of data/ and writes transl
 import hashlib
 import json
 import os
+import time
 import shutil
 from pathlib import Path
 
@@ -25,24 +26,47 @@ def find_game(folder: str) -> dict:
     if not root.is_dir():
         raise ValueError("Папка не найдена")
     best = None
-    for dirpath, dirnames, filenames in os.walk(root):
-        depth = len(Path(dirpath).relative_to(root).parts)
-        if depth > 4:
-            dirnames[:] = []
-            continue
-        dirnames[:] = [d for d in dirnames if d.lower() not in ("node_modules", "img", "audio", "movies", "fonts", "effects", BACKUP)]
-        low = {f.lower() for f in filenames}
-        p = Path(dirpath)
-        if p.name.lower() == "js" and ("rmmz_core.js" in low or "rpg_core.js" in low):
-            web = p.parent
-            engine = "MZ" if "rmmz_core.js" in low else "MV"
-            if (web / "data").is_dir() and (best is None or len(web.parts) < len(best[0].parts)):
-                best = (web, engine)
-        if any(f.endswith((".rgss3a", ".rgss2a", ".rgssad")) for f in low) and best is None:
-            ext = next(f for f in low if f.endswith((".rgss3a", ".rgss2a", ".rgssad")))
-            eng = {"rgss3a": "VX Ace", "rgss2a": "VX", "rgssad": "XP"}[ext.rsplit(".", 1)[1]]
-            return {"ok": False, "engine": eng, "path": str(p),
-                    "message": f"Это игра RPG Maker {eng}. Переводчик пока работает с играми MV и MZ."}
+    SKIP = {"node_modules", "img", "audio", "movies", "fonts", "effects", "save", "icon", "locales", "swiftshader",
+            "plugins", "css", "lib", "libs", "pnacl", "data", BACKUP.lower(), "$recycle.bin", "system volume information"}
+    RGSS = (".rgss3a", ".rgss2a", ".rgssad")
+
+    def check(p: Path, names):
+        low = {n.lower() for n in names}
+        if p.name.lower() == "js" and ("rmmz_core.js" in low or "rpg_core.js" in low) and (p.parent / "data").is_dir():
+            return ("web", p.parent, "MZ" if "rmmz_core.js" in low else "MV")
+        ext = next((f for f in low if f.endswith(RGSS)), None)
+        if ext:
+            return ("rgss", p, {"rgss3a": "VX Ace", "rgss2a": "VX", "rgssad": "XP"}[ext.rsplit(".", 1)[1]])
+        return None
+
+    # breadth-first, shallow levels first, stops at the first game (the old full walk was slow on big folders)
+    level, found, rgss = [root], None, None
+    t0 = time.time()
+    for depth in range(5):
+        nxt = []
+        for d in level:
+            try:
+                entries = list(os.scandir(d))
+            except OSError:
+                continue
+            names = [e.name for e in entries if e.is_file()]
+            r = check(Path(d), names)
+            if r and r[0] == "web":
+                found = r
+                break
+            if r and not rgss:
+                rgss = r
+            nxt += [e.path for e in entries if e.is_dir() and e.name.lower() not in SKIP and not e.name.startswith(".")]
+            # js folders live next to data: look at them first
+            nxt.sort(key=lambda x: 0 if os.path.basename(x).lower() in ("js", "www") else 1)
+        if found or time.time() - t0 > 20:
+            break
+        level = nxt
+    if found:
+        best = (found[1], found[2])
+    elif rgss:
+        return {"ok": False, "engine": rgss[2], "path": str(rgss[1]),
+                "message": f"Это игра RPG Maker {rgss[2]}. Переводчик пока работает с играми MV и MZ."}
     if best is None:
         return {"ok": False, "engine": "?", "path": str(root),
                 "message": "В этой папке не найдена игра RPG Maker MV или MZ (нужны папки js и data)."}

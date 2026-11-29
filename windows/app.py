@@ -183,7 +183,9 @@ class Api:
         return {"port": live.SERVER.port, "token": live.SERVER.token}
 
     def open_game(self, folder):
+        t0 = time.time()
         g = core.find_game(folder)
+        log(f"поиск игры в {folder}: {g.get('path')} ({g.get('engine')}) за {time.time() - t0:.1f} с")
         if g.get("ok"):
             live.SERVER.allowed.add(g["path"])
             rec = [x for x in _load(RECENT, []) if x.get("path") != g["path"]]
