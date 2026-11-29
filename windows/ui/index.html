@@ -76,6 +76,7 @@ td textarea.dirty{border-color:var(--gold)}
 .ph{color:var(--gold);font-weight:600}
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;color:var(--dim)}
 [hidden]{display:none!important}
+#castRows input[type=checkbox]{accent-color:var(--gold);width:16px;height:16px}
 #ov{position:fixed;inset:0;background:rgba(8,10,20,.72);display:flex;align-items:center;justify-content:center;z-index:999}
 #ov[hidden]{display:none}
 #ov .card{width:min(560px,90vw);padding:22px 24px}
@@ -205,6 +206,14 @@ td textarea.dirty{border-color:var(--gold)}
         <div id="vDl" class="dl" hidden><div class="bar"><i id="vDlBar"></i></div><div id="vDlText"></div></div>
         <div id="castBox" hidden>
           <div class="note" style="margin:12px 0 6px"><b>Голоса персонажей.</b> Программа нашла говорящих в игре и назначила им разные голоса — можно поменять любой. <span id="castInfo"></span></div>
+          <div id="castBulk" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px">
+            <label class="chk" style="margin:0"><input type="checkbox" id="castAll"> Выбрать всех</label>
+            <span id="castSel" style="color:var(--dim);font-size:13px">выбрано: 0</span>
+            <select id="castBulkVoice" style="flex:1;min-width:180px"></select>
+            <button class="btn" id="castBulkPlay" type="button" title="Прослушать">▶</button>
+            <button class="btn" id="castBulkApply" type="button">Поставить выбранным</button>
+            <button class="btn" id="castBulkSpread" type="button" title="Выбранным персонажам — разные голоса по очереди">Разные голоса выбранным</button>
+          </div>
           <table><tbody id="castRows"></tbody></table>
         </div>
         <div class="btns">
@@ -375,7 +384,7 @@ async function openGame(p) {
       if (!game) { $('#empty').hidden = false; $('#gameView').hidden = true; $('#empty').querySelector('p').textContent = g.message; }
       return;
     }
-    game = g; files = null;
+    game = g; files = null; picked.clear();
     $('#empty').hidden = true; $('#gameView').hidden = false; $('#run').hidden = true;
     $('#gTitle').textContent = g.title; $('#gEngine').textContent = 'RPG Maker ' + g.engine; $('#gPath').textContent = g.path;
     $('#gState').textContent = g.hasBackup ? 'переведена' : 'оригинал'; $('#gState').className = 'tag' + (g.hasBackup ? ' ok' : '');
@@ -701,11 +710,43 @@ async function loadNeural() {
 function hashStr(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 function renderCast() {
   const sel = cur => vlist.map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
-  const rows = castSpeakers.filter(s => s.name).slice(0, 60);
-  $('#castRows').innerHTML = rows.length ? rows.map(s => `<tr><td class="s">${esc(s.name.includes('#') ? 'Портрет ' + s.name.replace('#', ' №') : s.name)}<br><small style="color:var(--dim)">реплик: ${s.lines}</small></td><td><div style="display:flex;gap:6px"><select data-sp="${esc(s.name)}">${sel(cast[s.name])}</select><button class="btn" data-play="${esc(s.name)}" title="Прослушать">▶</button></div></td></tr>`).join('')
+  const rows = castSpeakers.filter(s => s.name).slice(0, 400);
+  $('#castBulk').hidden = !rows.length;
+  $('#castBulkVoice').innerHTML = sel($('#castBulkVoice').value || $('#vVoice').value);
+  $('#castRows').innerHTML = rows.length ? rows.map(s => `<tr><td style="width:28px"><input type="checkbox" data-pick="${esc(s.name)}"${picked.has(s.name) ? ' checked' : ''}></td><td class="s">${esc(s.name.includes('#') ? 'Портрет ' + s.name.replace('#', ' №') : s.name)}<br><small style="color:var(--dim)">реплик: ${s.lines}</small></td><td><div style="display:flex;gap:6px"><select data-sp="${esc(s.name)}">${sel(cast[s.name])}</select><button class="btn" data-play="${esc(s.name)}" title="Прослушать">▶</button></div></td></tr>`).join('')
     : '<tr><td class="s">Говорящие не определены — все реплики прочитает голос рассказчика.</td></tr>';
+  syncPicked();
 }
-$('#castRows').addEventListener('change', e => { const s = e.target.closest('select[data-sp]'); if (s) { cast[s.dataset.sp] = s.value; ensureVoice(s.value); } saveCast(); });
+/* Several characters at once: tick them (or «Выбрать всех»), pick a voice, «Поставить выбранным». Nothing changes by itself. */
+const picked = new Set();
+function syncPicked() {
+  const boxes = [...document.querySelectorAll('#castRows [data-pick]')];
+  $('#castSel').textContent = 'выбрано: ' + picked.size;
+  $('#castAll').checked = boxes.length > 0 && boxes.every(b => b.checked);
+  $('#castAll').indeterminate = picked.size > 0 && !$('#castAll').checked;
+  $('#castBulkApply').disabled = $('#castBulkSpread').disabled = !picked.size;
+}
+$('#castAll').addEventListener('change', () => {
+  document.querySelectorAll('#castRows [data-pick]').forEach(b => { b.checked = $('#castAll').checked; if (b.checked) picked.add(b.dataset.pick); else picked.delete(b.dataset.pick); });
+  syncPicked();
+});
+$('#castBulkPlay').onclick = () => preview($('#castBulkVoice').value, $('#castBulkPlay'));
+$('#castBulkApply').onclick = () => {
+  const v = $('#castBulkVoice').value; if (!v || !picked.size) return;
+  picked.forEach(n => { cast[n] = v; const s = document.querySelector(`#castRows select[data-sp="${CSS.escape(n)}"]`); if (s) s.value = v; });
+  ensureVoice(v); saveCast();
+  $('#castSel').textContent = `голос поставлен: ${picked.size}`;
+};
+$('#castBulkSpread').onclick = () => {
+  if (!picked.size || !vlist.length) return;
+  let i = Math.floor(Math.random() * vlist.length);
+  picked.forEach(n => { const v = vlist[i++ % vlist.length].id; cast[n] = v; const s = document.querySelector(`#castRows select[data-sp="${CSS.escape(n)}"]`); if (s) s.value = v; });
+  saveCast();
+};
+$('#castRows').addEventListener('change', e => {
+  const c = e.target.closest('[data-pick]');
+  if (c) { if (c.checked) picked.add(c.dataset.pick); else picked.delete(c.dataset.pick); syncPicked(); return; }
+  const s = e.target.closest('select[data-sp]'); if (s) { cast[s.dataset.sp] = s.value; ensureVoice(s.value); } saveCast(); });
 $('#castRows').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) preview(cast[b.dataset.play], b); });
 function saveCast() { if (game) api.tts_save(game.path, { engine: vEng(), narrator: $('#vVoice').value, cast }); }
 $('#vVoice').addEventListener('change', () => { if (vEng() !== 'windows') { saveCast(); ensureVoice($('#vVoice').value); } });
