@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -16,18 +18,26 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Runs an RPG Maker MV / MZ game from its folder in a fullscreen WebView. */
 public class GameActivity extends Activity {
     WebView web;
-    String id, host, padJs = "";
-    static final String INJECT = "<script src=\"/__rpgm/pad.js\"></script>";
+    String id, host, padJs = "", voiceJs = "";
+    static final String INJECT = "<script src=\"/__rpgm/pad.js\"></script><script src=\"/__rpgm/voice.js\"></script>";
+    TextToSpeech tts;
+    volatile boolean ttsReady;
+    int uttId;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -38,6 +48,10 @@ public class GameActivity extends Activity {
         if (id == null) { finish(); return; }
         host = "g" + id + ".game.local";
         try { padJs = readAsset("pad.js"); } catch (Exception ignored) {}
+        try { voiceJs = readAsset("voice.js"); } catch (Exception ignored) {}
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override public void onInit(int status) { ttsReady = status == TextToSpeech.SUCCESS; }
+        });
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
@@ -50,6 +64,7 @@ public class GameActivity extends Activity {
         s.setAllowFileAccess(false);
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new PadStore(), "PadStore");
+        web.addJavascriptInterface(new Speech(), "RpgmTts");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -60,6 +75,7 @@ public class GameActivity extends Activity {
                     String p = u.getPath();
                     if (p == null || p.equals("/")) p = "/index.html";
                     if (p.equals("/__rpgm/pad.js")) return Games.bytes("application/javascript", padJs.getBytes("UTF-8"));
+                    if (p.equals("/__rpgm/voice.js")) return Games.bytes("application/javascript", voiceJs.getBytes("UTF-8"));
                     String rel = ix.webRoot + p.substring(1);
                     Object f = ix.files.get(rel.toLowerCase(Locale.ROOT));
                     if (f == null) {
@@ -107,6 +123,65 @@ public class GameActivity extends Activity {
         public void save(String s) { getSharedPreferences("pad", MODE_PRIVATE).edit().putString("layout", s).apply(); }
     }
 
+    /** Phone voices (Google and other installed speech engines) for reading dialogues aloud. */
+    final class Speech {
+        @JavascriptInterface
+        public String load() { return getSharedPreferences("voice", MODE_PRIVATE).getString("cfg", ""); }
+
+        @JavascriptInterface
+        public void save(String s) { getSharedPreferences("voice", MODE_PRIVATE).edit().putString("cfg", s).apply(); }
+
+        @JavascriptInterface
+        public String voices() {
+            JSONArray out = new JSONArray();
+            if (!waitReady()) return out.toString();
+            try {
+                Set<Voice> vs = tts.getVoices();
+                List<Voice> list = new ArrayList<>(vs == null ? Collections.<Voice>emptySet() : vs);
+                Collections.sort(list, (a, b) -> (a.getLocale().toLanguageTag() + a.getName()).compareTo(b.getLocale().toLanguageTag() + b.getName()));
+                for (Voice v : list) {
+                    Set<String> f = v.getFeatures();
+                    if (f != null && f.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("name", v.getName());
+                    o.put("lang", v.getLocale().toLanguageTag());
+                    o.put("net", v.isNetworkConnectionRequired());
+                    out.put(o);
+                }
+            } catch (Exception ignored) {}
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void speak(String text, boolean flush, String voice, double rate, double pitch) {
+            if (!waitReady() || text == null || text.trim().isEmpty()) return;
+            try {
+                if (voice != null && !voice.isEmpty()) {
+                    Set<Voice> vs = tts.getVoices();
+                    if (vs != null) for (Voice v : vs) if (v.getName().equals(voice)) { tts.setVoice(v); break; }
+                }
+                tts.setSpeechRate((float) rate);
+                tts.setPitch((float) pitch);
+                tts.speak(text, flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, "u" + (uttId++));
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void silence(int ms) {
+            if (ttsReady && ms > 0) tts.playSilentUtterance(Math.min(ms, 10000), TextToSpeech.QUEUE_ADD, "s" + (uttId++));
+        }
+
+        @JavascriptInterface
+        public void stop() { if (ttsReady) tts.stop(); }
+
+        boolean waitReady() {
+            for (int i = 0; i < 40 && !ttsReady && tts != null; i++) {
+                try { Thread.sleep(50); } catch (InterruptedException e) { return false; }
+            }
+            return ttsReady;
+        }
+    }
+
     String readAsset(String name) throws Exception {
         InputStream in = getAssets().open(name);
         try {
@@ -134,6 +209,7 @@ public class GameActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (tts != null && ttsReady) tts.stop();
         if (web != null) {
             web.evaluateJavascript("try{WebAudio._context&&WebAudio._context.suspend()}catch(e){}", null);
             web.onPause();
@@ -162,6 +238,7 @@ public class GameActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (tts != null) { try { tts.shutdown(); } catch (Exception ignored) {} tts = null; }
         if (web != null) {
             web.destroy();
             web = null;
