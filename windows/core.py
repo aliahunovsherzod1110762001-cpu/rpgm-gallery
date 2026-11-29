@@ -37,6 +37,10 @@ def find_game(folder: str) -> dict:
         ext = next((f for f in low if f.endswith(RGSS)), None)
         if ext:
             return ("rgss", p, {"rgss3a": "VX Ace", "rgss2a": "VX", "rgssad": "XP"}[ext.rsplit(".", 1)[1]])
+        if "game.ini" in low and (p / "Data").is_dir():      # not packed into an archive
+            for e2, eng in (("*.rvdata2", "VX Ace"), ("*.rvdata", "VX"), ("*.rxdata", "XP")):
+                if next((p / "Data").glob(e2), None):
+                    return ("rgss", p, eng)
         return None
 
     # breadth-first, shallow levels first, stops at the first game (the old full walk was slow on big folders)
@@ -65,8 +69,16 @@ def find_game(folder: str) -> dict:
     if found:
         best = (found[1], found[2])
     elif rgss:
-        return {"ok": False, "engine": rgss[2], "path": str(rgss[1]),
-                "message": f"Это игра RPG Maker {rgss[2]}. Переводчик пока работает с играми MV и MZ."}
+        p = rgss[1]
+        exe = next((str(x) for x in (p / "Game.exe", p / "game.exe") if x.is_file()), None)
+        title = ""
+        try:
+            import rtp
+            title = rtp.read_ini(p).get("title", "")
+        except Exception:
+            pass
+        return {"ok": False, "rgss": True, "engine": rgss[2], "path": str(p), "exe": exe, "title": title or p.name,
+                "message": f"Это игра RPG Maker {rgss[2]}. Перевод таких игр пока не поддерживается, но её можно запустить отсюда."}
     if best is None:
         return {"ok": False, "engine": "?", "path": str(root),
                 "message": "В этой папке не найдена игра RPG Maker MV или MZ (нужны папки js и data)."}

@@ -62,6 +62,13 @@ jobs:
           $p = Start-Process -FilePath "dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe" -ArgumentList "--selftest","$PWD\frozen-selftest.txt" -PassThru -Wait
           Get-Content frozen-selftest.txt -ErrorAction SilentlyContinue
 
+      - name: RTP test
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 20
+        run: python windows/rtp_ci.py
+
       - name: Crash console test
         if: always()
         continue-on-error: true
@@ -90,6 +97,7 @@ jobs:
           mkdir -p /tmp/wlogs && cp selftest.log /tmp/wlogs/ 2>/dev/null || true
           cp frozen-selftest.txt /tmp/wlogs/ 2>/dev/null || true
           cp crash-test.txt /tmp/wlogs/ 2>/dev/null || true
+          cp rtp-test.txt /tmp/wlogs/ 2>/dev/null || true
           ls -la dist > /tmp/wlogs/dist.txt 2>&1 || true
           echo "run ${{ github.run_number }} selftest=${{ steps.selftest.outcome }}" > /tmp/wlogs/status.txt
           cd /tmp/wlogs && git init -q -b ci-logs-win && git add -A

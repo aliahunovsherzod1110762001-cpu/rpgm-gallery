@@ -119,6 +119,18 @@ td textarea.dirty{border-color:var(--gold)}
     <button class="btn main" id="openBtn2">Открыть папку с игрой</button>
   </div>
 
+  <div id="rgssView" hidden><div class="card">
+    <div class="head"><div><h2 id="rTitle">Игра</h2><div class="sub"><span class="tag" id="rEngine"></span> <span id="rPath" style="color:var(--dim);font-size:12px"></span></div></div></div>
+    <p class="note" style="margin-top:10px">Игры RPG Maker XP, VX и VX Ace программа пока не переводит, но может запустить и поставить для них <b>RTP</b> — общие картинки, музыку и библиотеки, без которых многие такие игры не открываются («RTP required to run this game», «Unable to find file»).</p>
+    <div id="rRtp" style="margin:12px 0"></div>
+    <div id="rDl" class="dl" hidden><div class="bar"><i id="rDlBar"></i></div><div id="rDlText"></div></div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn main" id="rPlay">▶ Играть</button>
+      <button class="btn" id="rInstall" hidden>Установить RTP</button>
+      <button class="btn" id="rOpen">Открыть папку</button>
+    </div>
+  </div></div>
+
   <div id="gameView" hidden>
     <div class="card">
       <div class="head">
@@ -294,6 +306,39 @@ async function srvUrl(path, game) {
   if (!srv.port) return null;
   return `http://127.0.0.1:${srv.port}${path}${path.includes('?') ? '&' : '?'}t=${srv.token}&game=${encodeURIComponent(game)}`;
 }
+/* RPG Maker XP / VX / VX Ace: launch + RTP. */
+let rgame = null;
+async function showRgss(g) {
+  rgame = g; game = null;
+  $('#empty').hidden = true; $('#gameView').hidden = true; $('#rgssView').hidden = false;
+  $('#rTitle').textContent = g.title; $('#rEngine').textContent = 'RPG Maker ' + g.engine; $('#rPath').textContent = g.path;
+  $('#rPlay').disabled = !g.exe; $('#rDl').hidden = true;
+  await rtpRefresh();
+}
+async function rtpRefresh() {
+  const s = await api.rtp_status(rgame.path, rgame.engine).catch(e => ({ error: e.message || String(e) }));
+  if (s.error) { $('#rRtp').textContent = 'Не удалось проверить RTP: ' + s.error; return; }
+  if (!s.needs) { $('#rRtp').innerHTML = '✓ Этой игре RTP не нужен — всё уже внутри игры.'; $('#rInstall').hidden = true; return; }
+  $('#rRtp').innerHTML = s.items.map(i => `${i.installed ? '<b style="color:#5fd38d">✓</b>' : '<b style="color:#ff7a7a">✕</b>'} ${esc(i.title)} — ${i.installed ? 'установлен' : 'не установлен'}${!i.official && !i.installed ? ' (нестандартный RTP — его даёт автор игры)' : ''}`).join('<br>');
+  const miss = s.missing.filter(i => i.official);
+  $('#rInstall').hidden = !miss.length;
+  $('#rInstall').textContent = `Установить ${miss.length ? miss[0].title : 'RTP'} (~${s.size} МБ)`;
+}
+window.onRtpProgress = (msg, frac) => {
+  $('#rDl').hidden = false; $('#rDl').className = 'dl'; $('#rDlText').textContent = msg;
+  const b = $('#rDlBar'); b.classList.toggle('spin', frac == null); b.style.width = frac == null ? '' : Math.round(frac * 100) + '%';
+};
+$('#rInstall').onclick = async () => {
+  $('#rInstall').disabled = true; window.onRtpProgress('Скачиваю RTP с официального сайта RPG Maker…', null);
+  try {
+    const r = await api.rtp_install(rgame.engine);
+    $('#rDl').className = 'dl ' + (r.ok ? 'ok' : 'err'); $('#rDlText').textContent = (r.ok ? '✓ ' : '✕ ') + r.message; $('#rDlBar').style.width = '100%'; $('#rDlBar').classList.remove('spin');
+  } catch (e) { $('#rDl').className = 'dl err'; $('#rDlText').textContent = '✕ ' + (e.message || e); }
+  $('#rInstall').disabled = false; rtpRefresh();
+};
+$('#rPlay').onclick = async () => { const r = await api.launch(rgame.exe); if (!r.ok) alert(r.message); };
+$('#rOpen').onclick = () => api.open_folder(rgame.path);
+
 /* Loading window: every step is visible; a slow step says so instead of looking frozen; errors are shown, not swallowed. */
 const OV = {
   t0: 0, last: 0, step: '', timer: 0, stepT: 0,
@@ -378,6 +423,7 @@ async function openGame(p) {
     OV.go('Ищу игру в папке');
     OV.sub(p);
     g = await api.open_game(p);
+    if (!g.ok && g.rgss) { OV.done(); showRgss(g); loadRecent(); return; }
     if (!g.ok) {
       OV.fail(g.message + (g.engine === '?' ? '\n\nВыберите папку, где лежит сама игра: в ней есть Game.exe и папка www (или папки js и data).' : ''),
               g.engine === '?' ? 'В этой папке нет игры' : 'Эта игра не поддерживается', true);
@@ -385,7 +431,7 @@ async function openGame(p) {
       return;
     }
     game = g; files = null; picked.clear();
-    $('#empty').hidden = true; $('#gameView').hidden = false; $('#run').hidden = true;
+    $('#empty').hidden = true; $('#rgssView').hidden = true; $('#gameView').hidden = false; $('#run').hidden = true;
     $('#gTitle').textContent = g.title; $('#gEngine').textContent = 'RPG Maker ' + g.engine; $('#gPath').textContent = g.path;
     $('#gState').textContent = g.hasBackup ? 'переведена' : 'оригинал'; $('#gState').className = 'tag' + (g.hasBackup ? ' ok' : '');
     $('#play').disabled = !g.exe; $('#restore').disabled = !g.hasBackup;

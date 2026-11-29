@@ -72,6 +72,7 @@ _supervise()
 import engines
 import live
 import updater
+import rtp
 import silero
 import voices
 
@@ -188,6 +189,7 @@ class Api:
         log(f"поиск игры в {folder}: {g.get('path')} ({g.get('engine')}) за {time.time() - t0:.1f} с")
         if g.get("ok"):
             live.SERVER.allowed.add(g["path"])
+        if g.get("ok") or g.get("rgss"):
             rec = [x for x in _load(RECENT, []) if x.get("path") != g["path"]]
             rec.insert(0, {"path": g["path"], "title": g["title"], "engine": g["engine"]})
             _save(RECENT, rec[:12])
@@ -213,6 +215,18 @@ class Api:
             return {"ok": False, "message": "Game.exe не найден"}
         subprocess.Popen([exe], cwd=str(Path(exe).parent))
         return {"ok": True}
+
+    # ---- RTP for RPG Maker XP / VX / VX Ace games ----
+    def rtp_status(self, path, engine):
+        return rtp.status(path, engine)
+
+    def rtp_install(self, engine):
+        def progress(msg, frac=None):
+            UI.push("onRtpProgress", msg, frac)
+        log(f"установка RTP для {engine}")
+        r = rtp.install(engine, progress)
+        log(f"RTP: {r}")
+        return r
 
     def open_folder(self, path):
         if hasattr(os, "startfile"):
