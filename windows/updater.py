@@ -89,7 +89,8 @@ def _run_setup(setup: Path) -> None:
         pids.append(os.getppid())
     q = lambda s: "'" + str(s).replace("'", "''") + "'"
     ps = "\n".join([
-        "$ErrorActionPreference = 'SilentlyContinue'",
+        f"Start-Transcript -Path {q(core.app_dir() / 'update-run.log')} -Force | Out-Null",
+        "$ErrorActionPreference = 'Continue'",
         f"Wait-Process -Id {','.join(map(str, pids))} -Timeout 30",
         f"$p = Start-Process -FilePath {q(setup)} -ArgumentList {q(' '.join(args))} -Wait -PassThru",
         "$code = if ($p) { $p.ExitCode } else { -1 }",
@@ -98,6 +99,7 @@ def _run_setup(setup: Path) -> None:
         "$new = if ($exe) { Join-Path (Split-Path $exe) 'LoPro-RPGM-Translator.exe' } else { $null }",
         "if ($code -eq 0 -and $new -and (Test-Path $new)) { Start-Process -FilePath $new }",
         "elseif ($exe -and (Test-Path $exe)) { Start-Process -FilePath $exe }",
+        "Stop-Transcript | Out-Null",
     ])
     script = core.app_dir() / "update.ps1"
     script.write_text(ps, "utf-8-sig")

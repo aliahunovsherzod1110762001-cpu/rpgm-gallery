@@ -82,6 +82,11 @@ jobs:
           Write-Host $t
           $t | Out-File -Encoding utf8 update-test.txt
           Get-Content "$env:APPDATA\RPGM Translator\update-setup.log" -Tail 15 -ErrorAction SilentlyContinue | Out-File -Append -Encoding utf8 update-test.txt
+          "---- update.ps1" | Out-File -Append -Encoding utf8 update-test.txt
+          Get-Content "$env:APPDATA\RPGM Translator\update.ps1" -ErrorAction SilentlyContinue | Out-File -Append -Encoding utf8 update-test.txt
+          "---- run log" | Out-File -Append -Encoding utf8 update-test.txt
+          Get-Content "$env:APPDATA\RPGM Translator\update-run.log" -ErrorAction SilentlyContinue | Out-File -Append -Encoding utf8 update-test.txt
+          Get-ChildItem "$env:APPDATA\RPGM Translator" | Select-Object Name, Length | Out-File -Append -Encoding utf8 update-test.txt
           Get-Process LoPro-RPGM-Translator, RPGM-Translator -ErrorAction SilentlyContinue | Stop-Process -Force
 
       - name: RTP test

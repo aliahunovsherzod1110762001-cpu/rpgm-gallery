@@ -499,7 +499,11 @@ def main():
         selftest(sys.argv[sys.argv.index("--selftest") + 1])
         return
     if "--test-update" in sys.argv:          # CI: run the in-app update path against a local installer
-        updater._run_setup(Path(sys.argv[sys.argv.index("--test-update") + 1]))
+        try:
+            updater._run_setup(Path(sys.argv[sys.argv.index("--test-update") + 1]))
+        except Exception:
+            import traceback
+            (core.app_dir() / "update-run.log").write_text(traceback.format_exc(), "utf-8")
         return
     _crash_log()
     if os.environ.get("LOPRO_TEST_CRASH"):      # CI: checks that a hard crash ends up in the log console
