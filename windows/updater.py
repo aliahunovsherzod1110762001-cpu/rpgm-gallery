@@ -107,9 +107,17 @@ def _run_setup(setup: Path) -> None:
         (core.app_dir() / "updating.flag").write_text("1")
     except Exception:
         pass
-    creation = 0x00000008 | 0x00000200 | 0x08000000 if sys.platform == "win32" else 0  # detached, own group, no window
-    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", str(script)],
-                     creationflags=creation, close_fds=True)
+    cmd = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)]
+    # own process group, no console window, and out of any job object the program may run in
+    # (a job closes all its processes when the program exits — that silently killed the update)
+    base = 0x00000200 | 0x08000000
+    for flags in (base | 0x01000000, base):
+        try:
+            subprocess.Popen(cmd, creationflags=flags, close_fds=True, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            break
+        except OSError:
+            continue
 
 
 def last_result() -> dict:
