@@ -1,0 +1,29 @@
+version: OK -> 1.32
+ui files: OK -> ['RPGM_Cheats.js', 'RPGM_LiveTr.js', 'RPGM_Voice.js', 'index.html', 'translate-core.js']
+google: OK -> ['Привет']
+bing: OK -> ['Здравствуйте']
+yandex: OK -> ['Здравствуйте']
+edge voices: OK -> 2
+edge synth: OK -> {'ok': True, 'message': 'Голос Edge доступен'}
+piper voices: OK -> 4
+piper synth: OK -> ({'ok': True, 'message': 'Голос готов'}, 'data:audio/ogg;base64,T2dnUwACAAAAAAAAAA')
+argos: OK -> ['Привет.']
+ui server: OK -> (47613, 75771)
+vc dlls: OK -> ['MSVCP140_1.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll']
+edge pitch+pauses: OK -> 3.29s @ 24000
+edge pitch only: OK -> 2.69s @ 24000
+piper pitch: OK -> 1.55s @ 22050
+google voices: OK -> [{'id': 'ru', 'name': 'Google — Русский', 'lang': 'ru'}]
+google tts: OK -> 3.14s @ 24000
+google pitch: OK -> 1.50s @ 24000
+silero prepare: OK -> ({'ok': True, 'message': 'Silero готов', 'reload': True, 'torch': '2.7.1+cpu', 'speakers': 60}, '69s', ['Скачиваю модель Silero: 81 из 87 МБ', 'Скачиваю модель Silero: 82 из 87 МБ', 'Скачиваю модель Silero: 83 из 87 МБ', 'Скачиваю модель Silero: 84 из 87 МБ', 'Скачиваю модель Silero: 85 из 87 МБ', 'Скачиваю модель Silero: 86 из 87 МБ', 'Скачиваю модель Silero: 87 из 87 МБ', 'Запускаю Silero…'])
+silero voices: OK -> ['ru_aigul', 'ru_albina', 'ru_alexandr', 'ru_alfia', 'ru_alfia2', 'ru_bogdan', 'ru_dmitriy', 'ru_ekaterina', 'ru_vika', 'ru_gamat', 'ru_igor', 'ru_karina', 'ru_kejilgan', 'ru_kermen', 'ru_marat', 'ru_miyau', 'ru_nurgul', 'ru_oksana', 'ru_onaoy', 'ru_ramilia', 'ru_roman', 'ru_safarhuja', 'ru_saida', 'ru_sibday', 'ru_zara', 'ru_zhadyra', 'ru_zhazira', 'ru_zinaida', 'ru_eduard']
+silero synth: OK -> ('5.17s @ 48000', '1.7s')
+silero log: OK -> <torch_package_0>.multi_acc_v3_package.py:180: SyntaxWarning: invalid escape sequence '\^'
+  text = re.sub(r'[^{}]'.format(self.symbols[3:] + '\^'), '', text)
+apply_tts(text=None, ssml_text=None, speaker: str = 'ru_zhadyra', sample_rate: int = 48000, put_accent=True, put_stress_homo=True, put_yo=True, put_yo_homo=True, stress_single_vowel=True, voice_path=None, symbol_durs=None, return_ts=False, lang=None)
+
+silero long text in a worker thread: OK -> 53.13s @ 48000
+silero latin+digits: OK -> 3.08s @ 48000
+silero no russian: OK -> 0.30s @ 48000
+silero pitch: OK -> 1.46s @ 48000

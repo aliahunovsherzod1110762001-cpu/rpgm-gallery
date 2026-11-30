@@ -1,0 +1,9 @@
+VX Ace OK C:\Users\runneradmin\AppData\Roaming\RPGM Translator\rtp\RGSS3\unpacked\RTP100\Setup.exe 0 MB [b'Inno Setup'] 2s
+  silent /VERYSILENT /SUPPRESSMSGBOXES /NORESTART exit 0
+  installed: C:\Program Files (x86)\Common Files\Enterbrain\RGSS3\RPGVXAce
+VX OK C:\Users\runneradmin\AppData\Roaming\RPGM Translator\rtp\RGSS2\unpacked\RPGVX_RTP\Setup.exe 35 MB [b'Inno Setup'] 1s
+  silent /VERYSILENT /SUPPRESSMSGBOXES /NORESTART exit 0
+  installed: C:\Program Files (x86)\Common Files\Enterbrain\RGSS2\RPGVX
+XP OK C:\Users\runneradmin\AppData\Roaming\RPGM Translator\rtp\RGSS\xp_rtp104e.exe 21 MB [b'Inno Setup'] 0s
+  silent /VERYSILENT /SUPPRESSMSGBOXES /NORESTART exit 0
+  installed: C:\Program Files (x86)\Common Files\Enterbrain\RGSS\Standard

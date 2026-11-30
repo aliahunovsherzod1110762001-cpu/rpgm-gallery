@@ -1,0 +1,26 @@
+---- crash test: exited=True supervisor code=0 powershell windows=1
+  File "app.py", line 511 in main
+  File "app.py", line 527 in <module>
+
+Extension modules: numpy._core._multiarray_umath, numpy.linalg._umath_linalg (total: 2)
+
+.... запуск не удался (код 3), пробую ещё раз
+
+==== start 2026-11-30 19:52:36 v1.32
+Fatal Python error: Segmentation fault
+
+Thread 0x00001cf4 (most recent call first):
+  File "threading.py", line 355 in wait
+  File "threading.py", line 655 in wait
+  File "app.py", line 120 in _loop
+  File "threading.py", line 1012 in run
+  File "threading.py", line 1075 in _bootstrap_inner
+  File "threading.py", line 1032 in _bootstrap
+
+Current thread 0x00002030 (most recent call first):
+  File "app.py", line 511 in main
+  File "app.py", line 527 in <module>
+
+Extension modules: numpy._core._multiarray_umath, numpy.linalg._umath_linalg (total: 2)
+
+!!!! программа аварийно закрылась, код 3 (0x00000003) 2026-11-30 19:52:36
