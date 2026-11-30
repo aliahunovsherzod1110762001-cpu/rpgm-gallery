@@ -65,6 +65,7 @@ jobs:
       - name: In-app update test (portable copy with the old .exe name)
         if: always()
         continue-on-error: true
+        timeout-minutes: 8
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
@@ -74,7 +75,9 @@ jobs:
           Rename-Item "$d\LoPro-RPGM-Translator.exe" "RPGM-Translator.exe"
           Set-Content "$d\_internal\version.txt" "0.1"
           $setup = (Resolve-Path "dist\LoPro-RPGM-Translator-Setup.exe").Path
-          Start-Process -FilePath "$d\RPGM-Translator.exe" -ArgumentList "--test-update", "`"$setup`"" -Wait
+          # not -Wait: pwsh would also wait for the update script and the restarted program
+          $c = Start-Process -FilePath "$d\RPGM-Translator.exe" -ArgumentList "--test-update", "`"$setup`"" -PassThru
+          $null = $c.WaitForExit(60000)
           $ok = $false
           for ($i = 0; $i -lt 60; $i++) { Start-Sleep 3; if ((Get-Content "$d\_internal\version.txt" -ErrorAction SilentlyContinue) -ne "0.1" -and (Test-Path "$d\LoPro-RPGM-Translator.exe")) { $ok = $true; break } }
           Start-Sleep 5
