@@ -1,0 +1,800 @@
+installing extension scripts:       /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/ruby/vendor_ruby/3.1.0
+installing extension headers:       /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include/ruby-3.1.0/ruby
+installing command scripts:         /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin
+installing library scripts:         /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/ruby/3.1.0
+installing common headers:          /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include/ruby-3.1.0
+installing manpages:                /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/share/man/man1
+installing default gems from lib:   /var/lib/gems/3.1.0
+                                    abbrev 0.1.0
+                                    base64 0.1.1
+                                    benchmark 0.2.0
+                                    bundler 2.3.26
+                                    cgi 0.3.5
+                                    csv 3.2.5
+                                    delegate 0.2.0
+                                    did_you_mean 1.6.1
+                                    drb 2.1.0
+                                    english 0.7.1
+                                    erb 2.2.3
+                                    error_highlight 0.3.0
+                                    fileutils 1.6.0
+                                    find 0.1.1
+                                    forwardable 1.3.2
+                                    getoptlong 0.1.1
+                                    ipaddr 1.2.4
+                                    irb 1.4.1
+                                    logger 1.5.0
+                                    mutex_m 0.1.1
+                                    net-http 0.3.0
+                                    net-protocol 0.1.2
+                                    observer 0.1.1
+                                    open-uri 0.2.0
+                                    open3 0.1.1
+                                    optparse 0.2.0
+                                    ostruct 0.5.2
+                                    pp 0.3.0
+                                    prettyprint 0.1.1
+                                    pstore 0.1.1
+                                    racc 1.6.0
+                                    rdoc 6.4.0
+                                    readline 0.0.3
+                                    reline 0.3.1
+                                    resolv 0.2.1
+                                    resolv-replace 0.1.0
+                                    rinda 0.1.1
+                                    ruby2_keywords 0.0.5
+                                    securerandom 0.2.0
+                                    set 1.0.2
+                                    shellwords 0.1.0
+                                    singleton 0.1.1
+                                    tempfile 0.1.2
+                                    time 0.2.0
+                                    timeout 0.2.0
+                                    tmpdir 0.1.2
+                                    tsort 0.1.0
+                                    un 0.2.0
+                                    uri 0.11.0
+                                    weakref 0.1.1
+                                    yaml 0.2.0
+installing default gems from ext:   /var/lib/gems/3.1.0
+                                    bigdecimal 3.1.1
+                                    date 3.2.2
+                                    digest 3.1.0
+                                    etc 1.3.0
+                                    fcntl 1.0.1
+                                    io-console 0.5.11
+                                    io-nonblock 0.1.0
+                                    io-wait 0.2.1
+                                    json 2.6.1
+                                    nkf 0.1.1
+                                    openssl 3.0.1
+                                    pathname 0.2.0
+                                    psych 4.0.4
+                                    stringio 3.0.1
+                                    strscan 3.0.1
+                                    syslog 0.1.0
+                                    zlib 2.1.1
+installing bundled gems:            /var/lib/gems/3.1.0
+                                    minitest 5.15.0
+                                    power_assert 2.0.1
+                                    rake 13.0.6
+                                    test-unit 3.5.3
+                                    rexml 3.2.5
+                                    rss 0.2.9
+                                    net-ftp 0.1.3
+                                    net-imap 0.2.3
+                                    net-pop 0.1.1
+                                    net-smtp 0.3.1
+                                    matrix 0.4.2
+                                    prime 0.1.2
+                                    rbs 2.7.0
+                                    typeprof 0.21.3
+                                    debug 1.6.3
+installing bundled gem cache:       /var/lib/gems/3.1.0/cache
+make[1]: Leaving directory '/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/ruby'
+# We build libruby with "-Wl,-soname,libruby.so" so that both
+# System.loadLibrary("ruby") and libmkxp-z.so's DT_NEEDED agree on a single
+# "libruby.so" file. That flag would otherwise leak into ruby-3.1.pc's
+# "Libs:" line and corrupt libmkxp-z.so's own soname, so clear it here.
+sed -i 's/^DLDFLAGS=.*/DLDFLAGS=/' /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/pkgconfig/ruby-3.1.pc
++ BUILD=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a
++ [[ ! -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a/build.ninja ]]
++ echo '-- Configuring Meson (arm64-v8a)'
+-- Configuring Meson (arm64-v8a)
++ rm -rf /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a
++ cd /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src
++ source /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/vars.sh
+++++ dirname /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/vars.sh
++++ cd /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps
++++ pwd
+++ DIR=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps
+++ : /usr/local/lib/android/sdk/ndk/27.3.13750724
+++ ABI=arm64-v8a
+++ HOST_PLATFORM=linux-x86_64
+++ TOOLCHAIN=/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64
+++ MKXPZ_PREFIX=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a
+++ export PATH=/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/opt/cmake3/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+++ PATH=/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/opt/cmake3/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+++ export PKG_CONFIG_LIBDIR=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/pkgconfig
+++ PKG_CONFIG_LIBDIR=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/pkgconfig
+++ export CFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ CFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ export CPPFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ CPPFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ export LDFLAGS=-L/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib
+++ LDFLAGS=-L/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib
+++ echo 'Android deps prefix: /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a'
+Android deps prefix: /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a
+++ echo 'NDK toolchain:       /usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64'
+NDK toolchain:       /usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64
++ meson setup /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a --cross-file android/meson-arm64-v8a.txt
+DEPRECATION: "pkgconfig" entry is deprecated and should be replaced by "pkg-config"
+The Meson build system
+Version: 1.10.1
+Source dir: /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src
+Build dir: /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a
+Build type: cross build
+Project name: mkxp-z
+Project version: 2.4.2
+C compiler for the host machine: aarch64-linux-android21-clang (clang 18.0.4 "Android (13691557, +pgo, +bolt, +lto, +mlgo, based on r522817d) clang version 18.0.4 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)")
+C linker for the host machine: aarch64-linux-android21-clang ld.lld 18.0.4
+C++ compiler for the host machine: aarch64-linux-android21-clang++ (clang 18.0.4 "Android (13691557, +pgo, +bolt, +lto, +mlgo, based on r522817d) clang version 18.0.4 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)")
+C++ linker for the host machine: aarch64-linux-android21-clang++ ld.lld 18.0.4
+C compiler for the build machine: cc (gcc 15.2.0 "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0")
+C linker for the build machine: cc ld.lld 18.0.4
+C++ compiler for the build machine: c++ (gcc 15.2.0 "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0")
+C++ linker for the build machine: c++ ld.lld 18.0.4
+Build machine cpu family: x86_64
+Build machine cpu: x86_64
+Host machine cpu family: aarch64
+Host machine cpu: armv8-a
+Target machine cpu family: aarch64
+Target machine cpu: armv8-a
+Program xxd found: YES (/usr/bin/xxd)
+Program xxd-include.sh found: YES (/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/xxd-include.sh)
+WARNING: You should add the boolean check kwarg to the run_command call.
+         It currently defaults to false,
+         but it will default to true in meson 2.0.
+         See also: https://github.com/mesonbuild/meson/issues/9300
+Checking for size of "void*" : 8 
+Checking for size of "long" : 8 
+Found pkg-config: YES (/usr/bin/pkg-config) 2.5.1
+Run-time dependency physfs found: YES 3.2.0
+Run-time dependency openal found: YES 1.24.3
+Run-time dependency theora found: YES 1.2.0
+Library theoradec found: YES
+Run-time dependency vorbisfile found: YES 1.3.7
+Run-time dependency vorbis found: YES 1.3.7
+Run-time dependency ogg found: YES 1.3.6
+Run-time dependency sdl2 found: YES 2.28.1
+Library SDL2_sound found: YES
+Run-time dependency sdl2_ttf found: YES 2.20.2
+Run-time dependency freetype2 found: YES 25.0.19
+Run-time dependency pixman-1 found: YES 0.42.2
+Run-time dependency libpng found: YES 1.6.50
+Library z found: YES
+Run-time dependency uchardet found: YES 0.0.8
+Found CMake: NO
+Run-time dependency sdl2_image found: NO (tried cmake)
+Run-time dependency sdl2_image found: YES 2.6.3
+Library iconv found: YES
+Run-time dependency openssl found: YES 3.0.12
+Run-time dependency ruby-3.1 found: YES 3.1.0
+Build targets in project: 37
+
+mkxp-z 2.4.2
+
+  User defined options
+    Cross files: android/meson-arm64-v8a.txt
+
+Found ninja-1.13.2 at /usr/local/bin/ninja
++ echo '-- Building libmkxp-z.so (arm64-v8a)'
+-- Building libmkxp-z.so (arm64-v8a)
++ cd /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src
++ source /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/vars.sh
+++++ dirname /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/vars.sh
++++ cd /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps
++++ pwd
+++ DIR=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps
+++ : /usr/local/lib/android/sdk/ndk/27.3.13750724
+++ ABI=arm64-v8a
+++ HOST_PLATFORM=linux-x86_64
+++ TOOLCHAIN=/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64
+++ MKXPZ_PREFIX=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a
+++ export PATH=/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/opt/cmake3/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+++ PATH=/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin:/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/bin:/opt/cmake3/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+++ export PKG_CONFIG_LIBDIR=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/pkgconfig
+++ PKG_CONFIG_LIBDIR=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/pkgconfig
+++ export CFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ CFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ export CPPFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ CPPFLAGS=-I/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/include
+++ export LDFLAGS=-L/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib
+++ LDFLAGS=-L/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib
+++ echo 'Android deps prefix: /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a'
+Android deps prefix: /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a
+++ echo 'NDK toolchain:       /usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64'
+NDK toolchain:       /usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64
++ meson compile -C /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a
+ninja: Entering directory `/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a'
+[1/110] Generating shader/trans.frag with a custom command (wrapped by meson to capture output)
+[2/110] Generating shader/sprite.frag with a custom command (wrapped by meson to capture output)
+[3/110] Generating shader/common.h with a custom command (wrapped by meson to capture output)
+[4/110] Generating shader/hue.frag with a custom command (wrapped by meson to capture output)
+[5/110] Generating shader/transSimple.frag with a custom command (wrapped by meson to capture output)
+[6/110] Generating shader/plane.frag with a custom command (wrapped by meson to capture output)
+[7/110] Generating shader/bitmapBlit.frag with a custom command (wrapped by meson to capture output)
+[8/110] Generating shader/flatColor.frag with a custom command (wrapped by meson to capture output)
+[9/110] Generating shader/gray.frag with a custom command (wrapped by meson to capture output)
+[10/110] Generating shader/simpleColor.frag with a custom command (wrapped by meson to capture output)
+[11/110] Generating shader/simpleAlpha.frag with a custom command (wrapped by meson to capture output)
+[12/110] Generating shader/simple.frag with a custom command (wrapped by meson to capture output)
+[13/110] Generating shader/flashMap.frag with a custom command (wrapped by meson to capture output)
+[14/110] Generating shader/bicubic.frag with a custom command (wrapped by meson to capture output)
+[15/110] Generating shader/tilemap.frag with a custom command (wrapped by meson to capture output)
+[16/110] Generating shader/simpleAlphaUni.frag with a custom command (wrapped by meson to capture output)
+[17/110] Generating shader/lanczos3.frag with a custom command (wrapped by meson to capture output)
+[18/110] Generating shader/simple.vert with a custom command (wrapped by meson to capture output)
+[19/110] Generating shader/minimal.vert with a custom command (wrapped by meson to capture output)
+[20/110] Generating shader/sprite.vert with a custom command (wrapped by meson to capture output)
+[21/110] Generating shader/tilemap.vert with a custom command (wrapped by meson to capture output)
+[22/110] Generating shader/simpleColor.vert with a custom command (wrapped by meson to capture output)
+[23/110] Generating shader/blurV.vert with a custom command (wrapped by meson to capture output)
+[24/110] Generating shader/simpleMatrix.vert with a custom command (wrapped by meson to capture output)
+[25/110] Generating shader/tilemapvx.vert with a custom command (wrapped by meson to capture output)
+[26/110] Generating shader/blur.frag with a custom command (wrapped by meson to capture output)
+[27/110] Generating shader/blurH.vert with a custom command (wrapped by meson to capture output)
+[28/110] Generating shader/kglInvert.frag with a custom command (wrapped by meson to capture output)
+[29/110] Generating shader/kglSubtract.frag with a custom command (wrapped by meson to capture output)
+[30/110] Generating shader/kglCompressAlpha.frag with a custom command (wrapped by meson to capture output)
+[31/110] Generating shader/kglShadowH.frag with a custom command (wrapped by meson to capture output)
+[32/110] Generating shader/xbrz.frag with a custom command (wrapped by meson to capture output)
+[33/110] Generating shader/kglShadowV.frag with a custom command (wrapped by meson to capture output)
+[34/110] Generating assets/icon.png with a custom command (wrapped by meson to capture output)
+[35/110] Generating assets/gamecontrollerdb.txt with a custom command (wrapped by meson to capture output)
+[36/110] Generating assets/liberation.ttf with a custom command (wrapped by meson to capture output)
+[37/110] Compiling C++ object libmkxp-z.so.p/src_audio_alstream.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../src/audio/alstream.cpp:371:3: warning: misleading indentation; statement is not part of the previous 'if' [-Wmisleading-indentation]
+  371 |                 source->seekToOffset(startOffset);
+      |                 ^
+../../src/audio/alstream.cpp:367:2: note: previous statement is here
+  367 |         if (threadTermReq)
+      |         ^
+2 warnings generated.
+[38/110] Compiling C++ object libmkxp-z.so.p/src_settingsmenu.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../src/settingsmenu.cpp:48:15: warning: unused variable 'frameWidth' [-Wunused-const-variable]
+   48 | const uint8_t frameWidth = 4;
+      |               ^~~~~~~~~~
+2 warnings generated.
+[39/110] Compiling C++ object libmkxp-z.so.p/src_sharedstate.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[40/110] Compiling C++ object libmkxp-z.so.p/src_eventthread.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../src/eventthread.cpp:235:10: warning: unused variable 'buffer' [-Wunused-variable]
+  235 |     char buffer[128];
+      |          ^~~~~~
+2 warnings generated.
+[41/110] Compiling C++ object libmkxp-z.so.p/src_config.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[42/110] Compiling C++ object libmkxp-z.so.p/src_audio_audiostream.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../src/audio/audiostream.cpp:130:11: warning: enumeration values 'Closed' and 'Stopped' not handled in switch [-Wswitch]
+  130 |                 switch (sState)
+      |                         ^~~~~~
+2 warnings generated.
+[43/110] Compiling C++ object libmkxp-z.so.p/src_audio_sdlsoundsource.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[44/110] Compiling C++ object libmkxp-z.so.p/src_audio_audio.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[45/110] Compiling C++ object libmkxp-z.so.p/src_audio_fluid-fun.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[46/110] Compiling C++ object libmkxp-z.so.p/src_audio_midisource.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[47/110] Compiling C++ object libmkxp-z.so.p/src_display_autotiles.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[48/110] Compiling C++ object libmkxp-z.so.p/src_display_autotilesvx.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[49/110] Compiling C object libmkxp-z.so.p/src_theoraplay_theoraplay.c.o
+[50/110] Compiling C++ object libmkxp-z.so.p/src_audio_vorbissource.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[51/110] Compiling C++ object libmkxp-z.so.p/src_main.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[52/110] Compiling C++ object libmkxp-z.so.p/src_crypto_rgssad.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[53/110] Compiling C++ object libmkxp-z.so.p/src_audio_soundemitter.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[54/110] Compiling C++ object libmkxp-z.so.p/src_display_plane.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+In file included from ../../src/display/plane.cpp:32:
+../../src/display/gl/transform.h:206:18: warning: unused function 'rotate_rect' [-Wunused-function]
+  206 | static FloatRect rotate_rect(const Vec2i &origin, float rotation, const IntRect &sourceRect)
+      |                  ^~~~~~~~~~~
+2 warnings generated.
+[55/110] Compiling C++ object libmkxp-z.so.p/src_display_graphics.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[56/110] Compiling C++ object libmkxp-z.so.p/src_display_sprite.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+In file included from ../../src/display/sprite.cpp:34:
+../../src/display/gl/transform.h:206:18: warning: unused function 'rotate_rect' [-Wunused-function]
+  206 | static FloatRect rotate_rect(const Vec2i &origin, float rotation, const IntRect &sourceRect)
+      |                  ^~~~~~~~~~~
+2 warnings generated.
+[57/110] Compiling C++ object libmkxp-z.so.p/src_display_font.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+In file included from ../../src/display/font.cpp:30:
+../../src/util/encoding.h:64:20: warning: unused function 'convertString' [-Wunused-function]
+   64 | static std::string convertString(std::string &str) {
+      |                    ^~~~~~~~~~~~~
+2 warnings generated.
+[58/110] Compiling C++ object libmkxp-z.so.p/src_display_bitmap.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[59/110] Compiling C object libmkxp-z.so.p/src_display_libnsgif_libnsgif.c.o
+[60/110] Compiling C object libmkxp-z.so.p/src_display_libnsgif_lzw.c.o
+[61/110] Compiling C++ object libmkxp-z.so.p/src_display_viewport.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[62/110] Compiling C++ object libmkxp-z.so.p/src_display_tilemap.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[63/110] Compiling C++ object libmkxp-z.so.p/src_display_tilemapvx.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[64/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_gl-debug.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[65/110] Compiling C++ object libmkxp-z.so.p/src_display_window.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[66/110] Compiling C++ object libmkxp-z.so.p/src_display_windowvx.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[67/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_gl-fun.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[68/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_gl-meta.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[69/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_scene.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[70/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_glstate.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[71/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_tileatlas.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[72/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_texpool.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[73/110] Compiling C++ object libmkxp-z.so.p/src_util_win-consoleutils.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[74/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_shader.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[75/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_tilequad.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[76/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_tileatlasvx.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../src/display/gl/tileatlasvx.cpp:65:8: warning: unused variable 'autotileVXRectsCN' [-Wunused-const-variable]
+   65 | static elementsN(autotileVXRectsC);
+      |        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../src/util/util.h:122:37: note: expanded from macro 'elementsN'
+  122 | #define elementsN(obj) const size_t obj##N = ARRAY_SIZE(obj)
+      |                                     ^~~~~~
+<scratch space>:400:1: note: expanded from here
+  400 | autotileVXRectsCN
+      | ^~~~~~~~~~~~~~~~~
+2 warnings generated.
+[77/110] Compiling C++ object libmkxp-z.so.p/src_display_gl_vertex.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[78/110] Compiling C++ object libmkxp-z.so.p/src_etc_etc.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[79/110] Compiling C++ object libmkxp-z.so.p/src_util_iniconfig.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[80/110] Compiling C++ object libmkxp-z.so.p/src_etc_table.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[81/110] Compiling C++ object libmkxp-z.so.p/src_filesystem_filesystem.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[82/110] Compiling C++ object libmkxp-z.so.p/src_net_LUrlParser.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[83/110] Compiling C++ object libmkxp-z.so.p/src_filesystem_filesystemImpl.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[84/110] Compiling C++ object libmkxp-z.so.p/src_system_systemImpl.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[85/110] Compiling C++ object libmkxp-z.so.p/src_input_keybindings.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[86/110] Compiling C++ object libmkxp-z.so.p/binding_binding-util.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[87/110] Compiling C++ object libmkxp-z.so.p/binding_table-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/table-binding.cpp:50:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   50 | DEF_TYPE(Table);
+      | ^~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[88/110] Compiling C++ object libmkxp-z.so.p/src_input_input.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[89/110] Compiling C++ object libmkxp-z.so.p/binding_etc-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/etc-binding.cpp:28:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   28 | DEF_TYPE(Color);
+      | ^~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+../../binding/etc-binding.cpp:29:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   29 | DEF_TYPE(Tone);
+      | ^~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+../../binding/etc-binding.cpp:30:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   30 | DEF_TYPE(Rect);
+      | ^~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+4 warnings generated.
+[90/110] Compiling C++ object libmkxp-z.so.p/binding_binding-mri.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[91/110] Compiling C++ object libmkxp-z.so.p/binding_bitmap-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/bitmap-binding.cpp:32:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   32 | DEF_TYPE(Bitmap);
+      | ^~~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[92/110] Compiling C++ object libmkxp-z.so.p/binding_font-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/font-binding.cpp:47:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   47 | DEF_TYPE(Font);
+      | ^~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[93/110] Compiling C++ object libmkxp-z.so.p/binding_graphics-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[94/110] Compiling C++ object libmkxp-z.so.p/binding_viewport-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/viewport-binding.cpp:31:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   31 | DEF_TYPE(Viewport);
+      | ^~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[95/110] Compiling C++ object libmkxp-z.so.p/binding_sprite-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/sprite-binding.cpp:32:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   32 | DEF_TYPE(Sprite);
+      | ^~~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[96/110] Compiling C++ object libmkxp-z.so.p/binding_plane-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/plane-binding.cpp:29:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   29 | DEF_TYPE(Plane);
+      | ^~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[97/110] Compiling C++ object libmkxp-z.so.p/binding_input-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[98/110] Compiling C++ object libmkxp-z.so.p/binding_module_rpg.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[99/110] Compiling C++ object libmkxp-z.so.p/binding_window-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/window-binding.cpp:28:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   28 | DEF_TYPE(Window);
+      | ^~~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[100/110] Compiling C++ object libmkxp-z.so.p/binding_audio-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[101/110] Compiling C++ object libmkxp-z.so.p/binding_tilemap-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/tilemap-binding.cpp:32:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   32 | DEF_TYPE_CUSTOMFREE(TilemapAutotiles, RUBY_TYPED_NEVER_FREE);
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:107:80: note: expanded from macro 'DEF_TYPE_CUSTOMFREE'
+  107 | #define DEF_TYPE_CUSTOMFREE(Klass, Free)                                       \
+      |                                                                                ^
+  108 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, #Klass, Free)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+../../binding/tilemap-binding.cpp:72:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   72 | DEF_TYPE(Tilemap);
+      | ^~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:113:25: note: expanded from macro 'DEF_TYPE'
+  113 | #define DEF_TYPE(Klass) DEF_TYPE_CUSTOMNAME(Klass, #Klass)
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+3 warnings generated.
+[102/110] Compiling C++ object libmkxp-z.so.p/binding_filesystem-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/filesystem-binding.cpp:49:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   49 | DEF_TYPE_CUSTOMFREE(FileInt, fileIntFreeInstance);
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:107:80: note: expanded from macro 'DEF_TYPE_CUSTOMFREE'
+  107 | #define DEF_TYPE_CUSTOMFREE(Klass, Free)                                       \
+      |                                                                                ^
+  108 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, #Klass, Free)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[103/110] Compiling C++ object libmkxp-z.so.p/binding_windowvx-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/windowvx-binding.cpp:31:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   31 | DEF_TYPE_CUSTOMNAME(WindowVX, "Window");
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[104/110] Compiling C++ object libmkxp-z.so.p/binding_miniffi-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/miniffi-binding.cpp:35:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   35 | DEF_TYPE_CUSTOMFREE(MiniFFI, SDL_UnloadObject);
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:107:80: note: expanded from macro 'DEF_TYPE_CUSTOMFREE'
+  107 | #define DEF_TYPE_CUSTOMFREE(Klass, Free)                                       \
+      |                                                                                ^
+  108 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, #Klass, Free)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+2 warnings generated.
+[105/110] Compiling C++ object libmkxp-z.so.p/binding_miniffi.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[106/110] Compiling C++ object libmkxp-z.so.p/binding_android-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[107/110] Compiling C++ object libmkxp-z.so.p/binding_tilemapvx-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+../../binding/tilemapvx-binding.cpp:33:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   33 | DEF_TYPE_CUSTOMNAME(TilemapVX, "Tilemap");
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:110:80: note: expanded from macro 'DEF_TYPE_CUSTOMNAME'
+  110 | #define DEF_TYPE_CUSTOMNAME(Klass, Name)                                       \
+      |                                                                                ^
+  111 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, Name, freeInstance<Klass>)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+../../binding/tilemapvx-binding.cpp:35:1: warning: suggest braces around initialization of subobject [-Wmissing-braces]
+   35 | DEF_TYPE_CUSTOMFREE(BitmapArray, RUBY_TYPED_NEVER_FREE);
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:107:80: note: expanded from macro 'DEF_TYPE_CUSTOMFREE'
+  107 | #define DEF_TYPE_CUSTOMFREE(Klass, Free)                                       \
+      |                                                                                ^
+  108 | DEF_TYPE_CUSTOMNAME_AND_FREE(Klass, #Klass, Free)
+      | ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../../binding/binding-util.h:104:53: note: expanded from macro '\
+DEF_TYPE_CUSTOMNAME_AND_FREE'
+  104 | rb_data_type_t Klass##Type = {Name, {0, Free, 0, 0, 0}, 0, 0, DEF_TYPE_FLAGS}
+      |                                                     ^
+3 warnings generated.
+[108/110] Compiling C++ object libmkxp-z.so.p/binding_http-binding.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[109/110] Compiling C++ object libmkxp-z.so.p/src_net_net.cpp.o
+warning: unknown warning option '-Wno-stringop-truncation'; did you mean '-Wno-format-truncation'? [-Wunknown-warning-option]
+1 warning generated.
+[110/110] Linking target libmkxp-z.so
+INFO: autodetecting backend as ninja
+INFO: calculating backend command to run: /usr/local/bin/ninja -C /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a
++ echo '-- Staging libraries into jniLibs'
+-- Staging libraries into jniLibs
++ DEST=/home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a
++ mkdir -p /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/build-arm64-v8a/libmkxp-z.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libSDL2.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libSDL2_image.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libSDL2_ttf.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libSDL2_sound.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libopenal.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libruby.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libogg.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libvorbis.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libvorbisfile.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libtheoradec.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libpng.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libpixman-1.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libphysfs.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libfreetype.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libuchardet.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libiconv.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libssl.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ for lib in "${LIBS[@]}"
++ cp -f /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/deps/build-arm64-v8a/lib/libcrypto.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ case "$ABI" in
++ TRIPLE=aarch64-linux-android
++ LIBCXX_SHARED=/usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so
++ [[ -f /usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so ]]
++ cp -f /usr/local/lib/android/sdk/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a/
++ echo ==================================================================
+==================================================================
++ echo 'arm64-v8a done -> /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a'
+arm64-v8a done -> /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs/arm64-v8a
++ echo ==================================================================
+==================================================================
++ echo 'Native libraries are ready under /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs. Now run:'
+Native libraries are ready under /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android/app/src/main/jniLibs. Now run:
++ echo '  cd /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android && ./gradlew assembleDebug   (or assembleRelease)'
+  cd /home/runner/work/rpgm-gallery/rpgm-gallery/rgss-src/android && ./gradlew assembleDebug   (or assembleRelease)
