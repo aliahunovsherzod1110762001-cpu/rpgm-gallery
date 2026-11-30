@@ -34,7 +34,7 @@ def open_log_console(title="Журнал ошибок", header="", live=False):
 
 def _supervise():
     """The installed program runs itself as a child and watches it: if the child dies, the log opens."""
-    if os.environ.get("LOPRO_CHILD") or "--selftest" in sys.argv or not getattr(sys, "frozen", False):
+    if os.environ.get("LOPRO_CHILD") or "--selftest" in sys.argv or "--test-update" in sys.argv or not getattr(sys, "frozen", False):
         return
     flag = core.app_dir() / "updating.flag"
     try:
@@ -252,6 +252,12 @@ class Api:
             return updater.check(HERE)
         except Exception as e:
             return {"current": updater.current_version(HERE), "available": False, "error": str(e)}
+
+    def update_result(self):
+        r = updater.last_result()
+        if r:
+            log(f"результат обновления: {r}")
+        return r
 
     def do_update(self, url):
         def progress(frac):
@@ -491,6 +497,9 @@ _wrap_api()
 def main():
     if "--selftest" in sys.argv:
         selftest(sys.argv[sys.argv.index("--selftest") + 1])
+        return
+    if "--test-update" in sys.argv:          # CI: run the in-app update path against a local installer
+        updater._run_setup(Path(sys.argv[sys.argv.index("--test-update") + 1]))
         return
     _crash_log()
     if os.environ.get("LOPRO_TEST_CRASH"):      # CI: checks that a hard crash ends up in the log console

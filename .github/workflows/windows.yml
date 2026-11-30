@@ -62,6 +62,28 @@ jobs:
           $p = Start-Process -FilePath "dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe" -ArgumentList "--selftest","$PWD\frozen-selftest.txt" -PassThru -Wait
           Get-Content frozen-selftest.txt -ErrorAction SilentlyContinue
 
+      - name: In-app update test (portable copy with the old .exe name)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $d = "C:\portable\RPGM Translator"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item -Recurse -Force "dist\LoPro-RPGM-Translator\*" $d
+          Rename-Item "$d\LoPro-RPGM-Translator.exe" "RPGM-Translator.exe"
+          Set-Content "$d\_internal\version.txt" "0.1"
+          $setup = (Resolve-Path "dist\LoPro-RPGM-Translator-Setup.exe").Path
+          Start-Process -FilePath "$d\RPGM-Translator.exe" -ArgumentList "--test-update", "`"$setup`"" -Wait
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 3; if ((Get-Content "$d\_internal\version.txt" -ErrorAction SilentlyContinue) -ne "0.1" -and (Test-Path "$d\LoPro-RPGM-Translator.exe")) { $ok = $true; break } }
+          Start-Sleep 5
+          $t = "---- update test: ok=$ok version=$(Get-Content "$d\_internal\version.txt") newexe=$(Test-Path "$d\LoPro-RPGM-Translator.exe") oldexe=$(Test-Path "$d\RPGM-Translator.exe") result=$(Get-Content "$env:APPDATA\RPGM Translator\update-result.txt" -ErrorAction SilentlyContinue) running=$((Get-Process LoPro-RPGM-Translator -ErrorAction SilentlyContinue | Measure-Object).Count)"
+          Write-Host $t
+          $t | Out-File -Encoding utf8 update-test.txt
+          Get-Content "$env:APPDATA\RPGM Translator\update-setup.log" -Tail 15 -ErrorAction SilentlyContinue | Out-File -Append -Encoding utf8 update-test.txt
+          Get-Process LoPro-RPGM-Translator, RPGM-Translator -ErrorAction SilentlyContinue | Stop-Process -Force
+
       - name: RTP test
         if: always()
         continue-on-error: true
@@ -98,6 +120,7 @@ jobs:
           cp frozen-selftest.txt /tmp/wlogs/ 2>/dev/null || true
           cp crash-test.txt /tmp/wlogs/ 2>/dev/null || true
           cp rtp-test.txt /tmp/wlogs/ 2>/dev/null || true
+          cp update-test.txt /tmp/wlogs/ 2>/dev/null || true
           ls -la dist > /tmp/wlogs/dist.txt 2>&1 || true
           echo "run ${{ github.run_number }} selftest=${{ steps.selftest.outcome }}" > /tmp/wlogs/status.txt
           cd /tmp/wlogs && git init -q -b ci-logs-win && git add -A

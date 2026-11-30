@@ -35,13 +35,13 @@ Name: "desktopicon"; Description: "Ярлык на рабочем столе"; G
 [InstallDelete]
 ; remove files of the previous version so nothing stale is left behind
 Type: filesandordirs; Name: "{app}\_internal"
-; the program used to be called "RPGM Translator"
-Type: files; Name: "{app}\RPGM-Translator.exe"
+; the program used to be called "RPGM Translator": its old .exe is kept (updated below) so old shortcuts still work
 Type: files; Name: "{autoprograms}\RPGM Translator.lnk"
 Type: files; Name: "{autodesktop}\RPGM Translator.lnk"
 
 [Files]
 Source: "..\dist\LoPro-RPGM-Translator\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\LoPro-RPGM-Translator\LoPro-RPGM-Translator.exe"; DestDir: "{app}"; DestName: "RPGM-Translator.exe"; Flags: ignoreversion; Check: OldExeThere
 
 [Icons]
 Name: "{autoprograms}\Lo Pro RPGM Translator"; Filename: "{app}\LoPro-RPGM-Translator.exe"
@@ -50,4 +50,28 @@ Name: "{autodesktop}\Lo Pro RPGM Translator"; Filename: "{app}\LoPro-RPGM-Transl
 [Run]
 Filename: "{app}\LoPro-RPGM-Translator.exe"; Description: "Запустить Lo Pro RPGM Translator"; Flags: nowait postinstall skipifsilent
 ; after a silent in-app update, start the new version automatically
-Filename: "{app}\LoPro-RPGM-Translator.exe"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\LoPro-RPGM-Translator.exe"; Flags: nowait; Check: WizardSilent and Relaunch
+
+[Code]
+var OldExe: Boolean;
+
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then OldExe := FileExists(ExpandConstant('{app}\RPGM-Translator.exe'));
+end;
+
+function OldExeThere(): Boolean;
+begin
+  Result := OldExe;
+end;
+
+{ the program's own updater starts the right .exe itself (/relaunch=0) }
+function Relaunch(): Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|1}') <> '0';
+end;

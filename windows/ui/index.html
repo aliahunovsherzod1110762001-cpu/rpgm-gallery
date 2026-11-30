@@ -937,6 +937,13 @@ document.addEventListener('click', e => { if (e.target.id === 'logOpen') { e.pre
 ready(async () => {
   api = pywebview.api;
   checkUpdate(false);
+  api.update_result().then(r => {
+    if (!r || r.ok === undefined) return;
+    if (r.ok) { $('#updCheck').textContent = '✓ обновление установлено'; return; }
+    OV.open('Обновление не установилось');
+    OV.fail(`Установщик завершился с кодом ${r.code}. Программа осталась прежней версии.\n\n${r.log || ''}\n\nПопробуйте ещё раз или скачайте установщик с GitHub и запустите его вручную.`, 'Обновление не установилось', true);
+    $('#ovLog').hidden = false;
+  }).catch(() => {});
   const st = await api.get_settings();
   if (st.tgt) $('#tgt').value = st.tgt;
   if (st.eng) { const r = document.querySelector(`input[name=eng][value=${st.eng}]`); if (r) r.checked = true; }
